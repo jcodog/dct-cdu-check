@@ -1,3 +1,7 @@
+## 0.4.2
+
+- Give Cooling and AI Platform separate pages under Systems. Preserve the selected cooling or drainage view and page number when switching between them.
+
 ## 0.4.1
 
 - Share the Company sidebar with AI Platform and cache equipment between scans.

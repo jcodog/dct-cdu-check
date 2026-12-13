@@ -94,7 +94,7 @@ local sidebar=root.Rail.ItemBox.children[1]
 local tab,ai=sidebar.children[2].content,sidebar.children[3].content
 local page=root.Pages.children[2]
 assert(page and mounts==1 and #root.children==0 and root.Pages.active==build)
-local function firstCell() return page.children[2].children[1].content.active.children[1].text end
+local function firstCell() return root.Pages.active.children[2].children[1].content.active.children[1].text end
 press(tab)
 assert(root.Pages.active==page and renders==1 and root.Header.TitleText.text=="Cooling")
 assert(#page.children[2].children==14)
@@ -105,8 +105,21 @@ press(toolbar[1]); assert(firstCell()=="Rack 1" and renders==1)
 local created=#nodes
 tick(48)
 assert(#nodes==created and renders==2,"refresh must reuse the cells")
-press(ai); assert(firstCell()=="Company production")
-press(toolbar[2]); assert(actions==1)
+local aiPage=root.Pages.children[3]
+assert(aiPage and aiPage~=page and #sidebar.children==3)
+local aiToolbar=aiPage.children[1].children
+assert(toolbar[1].content.text=="Cooling" and toolbar[2].content.text=="Drainage")
+assert(aiToolbar[1].content.text=="Diagnostics")
+press(toolbar[2])
+press(ai)
+assert(root.Pages.active==aiPage and firstCell()=="Company production")
+assert(root.Header.TitleText.text=="AI Platform")
+press(aiToolbar[2]); assert(actions==1)
+press(tab)
+assert(root.Pages.active==page and firstCell()=="Sewer","restore the independent drainage view")
+press(toolbar[1]); press(toolbar[5])
+press(ai); press(tab)
+assert(firstCell()=="Rack 15","restore the independent cooling page number")
 press(root.Rail)
 assert(root.Pages.active==build and root.Header.TitleText.text=="Build")
 assert(root.Header.ActionStack.visibility==0)
@@ -114,6 +127,6 @@ press(tab)
 open=false; tick(); assert(root.Pages.active==build)
 local before=renders
 tick(100); assert(renders==before)
-open=true; tick(5); assert(mounts==1 and #root.Pages.children==2)
-reset(); tick(5); assert(#root.Rail.ItemBox.children==1 and #root.Pages.children==2)
-print("Shared rail: 1 timer, 14 of 100 rows, no extra navigation scans or widget allocation on refresh.")
+open=true; tick(5); assert(mounts==1 and #root.Pages.children==3)
+reset(); tick(5); assert(#root.Rail.ItemBox.children==1 and #root.Pages.children==3)
+print("Separate Systems pages: 1 timer, 14 of 100 rows, no extra navigation scans or widget allocation on refresh.")
