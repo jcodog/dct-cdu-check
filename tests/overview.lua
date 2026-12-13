@@ -1,5 +1,6 @@
 package.path="CduCheck/?.lua;"..package.path
 local racks,report,scan={},nil,nil
+local searches=0
 local function actor(name,kind,input)
   local a={Kind=kind,InputSource=input,Runtime={}}
   function a:IsValid() return true end
@@ -25,7 +26,7 @@ local components={}
 local function connect(consumer,source)
   local states={{Kind=4,Source=source}}
   function states:GetArrayNum() return #self end
-  components[#components+1]={States=states,GetOwner=function() return consumer end}
+  components[#components+1]={States=states,IsValid=function() return true end,GetOwner=function() return consumer end}
 end
 local repeater=actor("DrainRepeater",4,sewer)
 collector.InputSource=repeater
@@ -49,6 +50,7 @@ DCT={
   key=function(_,_,fn) scan=fn end,
   game_state=function() return gs end,
   find_all=function(c)
+    searches=searches+1
     if c=="DCTServerRack" then return racks end
     if c=="DCTCableInputsComponent" then return components end
     if c=="DCTUtilityActor" then return {collector,repeater,isolated,sewer} end
@@ -79,3 +81,26 @@ racks[6].Runtime.CoolingSupplyKW=10
 scan()
 assert(not has("affected via") and not has("FIRST FAULT"))
 print("Cooling report fixture passed: shared feed, independent kW, drains, fault and recovery.")
+
+local panel
+package.loaded.company_panel={start=function(info) panel=info end}
+DCT.config=function() return {show_tab_panel=true} end
+dofile("CduCheck/main.lua")
+local function update()
+  local task=coroutine.create(panel.render)
+  local result
+  repeat
+    local before=searches
+    local ok,value=coroutine.resume(task,coroutine.yield)
+    assert(ok,value)
+    assert(searches-before<=1,"multiple global lookups in a frame")
+    result=value
+  until coroutine.status(task)=="dead"
+  return result
+end
+local first=update()
+local n=searches
+tanks[2].bWorking=false
+local second=update()
+assert(n==searches and first.summary~=second.summary)
+print("Cooling refresh: no repeat global searches, live fault still detected.")

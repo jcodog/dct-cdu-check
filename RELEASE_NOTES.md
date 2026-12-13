@@ -1,3 +1,3 @@
-Trace cooling and drainage from the Systems section of the Company sidebar.
+Browse cooling and drain routes in smaller pages with fewer scans during navigation.
 
-Open Cooling and switch to Drainage for the sewer, repeaters, collectors and their connected equipment. Ctrl+F4 logs both views. In-game verification is pending.
+The two views share one snapshot. The panel reads equipment in batches and updates changed cells in place. Ctrl+F4 still requests a fresh, complete report. In-game performance is unverified.

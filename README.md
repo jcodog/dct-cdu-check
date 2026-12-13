@@ -1,6 +1,6 @@
 # CDU Check
 
-Open **Tab → Company → Systems → Cooling**. Select **Drainage** to follow the outlet connections. Select another Company page or click Cooling again to return. Ctrl+F4 logs both routes and can show up to three CDU notifications. Restart after installation.
+Open **Tab → Company → Systems → Cooling**. Select **Drainage** to follow the outlet connections. Both views share a snapshot. Use Previous and Next for longer routes. Select another Company page or click Cooling again to return. Ctrl+F4 logs both routes and can show up to three CDU notifications. Restart after installation.
 
 Follow the indented feed from mains through treatment and cooling equipment to individual racks. Drainage starts at the sewer and lists connected repeaters, collectors and consumers. Port counts describe occupied connections. They do not measure flow. Missing links can also mean the client cannot see the data.
 

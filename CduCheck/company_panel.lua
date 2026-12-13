@@ -7,7 +7,7 @@ local function valid(w) return w and get(function() return w:IsValid() end)==tru
 local function same(a,b)
   return a==b or (valid(a) and valid(b) and a:GetAddress()==b:GetAddress())
 end
-local function company(helpers)
+local function localHud(helpers)
   local pc=helpers and get(helpers.GetPlayerController)
   if not valid(pc) then
     pc=DCT.player()
@@ -16,6 +16,9 @@ local function company(helpers)
   local hud=get(function() return pc:GetHUD() end)
   if not valid(hud) then hud=get(function() return pc.MyHUD end) end
   if not valid(hud) then return end
+  return hud
+end
+local function company(hud)
   local menu=hud.CompanyMenuWidget
   if not valid(menu) then return end
   local open=get(function() return hud:IsCompanyMenuOpen() end)
@@ -51,7 +54,7 @@ local active=color(.004,.033,.105)
 local surface=color(.006,.016,.041)
 local function pad(x,y) return {Left=x,Right=x,Top=y,Bottom=y} end
 local function tint(w,c) w:SetColorAndOpacity({SpecifiedColor=c,ColorUseRule=0}) end
-local function mount(menu,f)
+local function mount(menu,f,options)
   local tree=menu.WidgetTree
   local font=StaticFindObject("/Game/DCT/UI/Fonts/F_DCT_UI.F_DCT_UI")
   local function new(kind)
@@ -86,51 +89,90 @@ local function mount(menu,f)
   end
   local sidebar=new("VerticalBox")
   sidebar:AddChildToVerticalBox(text("SYSTEMS",13,muted,true)):SetPadding(pad(12,10))
-  local tab=control("Cooling",true)
-  local accent=box(tab.widget,navy,{Left=3,Top=0,Right=0,Bottom=0})
-  tab.accent=accent
-  sidebar:AddChildToVerticalBox(accent)
+  local tabs={}
+  for i,option in ipairs(options) do
+    local tab=control(option.title,true)
+    tab.accent=box(tab.widget,navy,{Left=3,Top=0,Right=0,Bottom=0})
+    sidebar:AddChildToVerticalBox(tab.accent)
+    tabs[i]=tab
+  end
   local page=new("VerticalBox")
   local toolbar=new("HorizontalBox")
-  local supply,drain=control("Cooling"),control("Drainage")
-  toolbar:AddChildToHorizontalBox(supply.widget):SetPadding({Right=8})
-  toolbar:AddChildToHorizontalBox(drain.widget)
-  page:AddChildToVerticalBox(toolbar):SetPadding(pad(32,16))
+  local first,second,prev,nextPage=control("Cooling"),control("Drainage"),control("Previous"),control("Next")
+  local position=text("",13,muted,false)
+  local function tool(w)
+    toolbar:AddChildToHorizontalBox(w):SetPadding(pad(4,0))
+  end
+  tool(first.widget)
+  tool(second.widget)
+  local spacer=toolbar:AddChildToHorizontalBox(position)
+  spacer:SetSize({SizeRule=1,Value=1})
+  spacer:SetPadding(pad(18,8))
+  tool(prev.widget)
+  tool(nextPage.widget)
+  page:AddChildToVerticalBox(toolbar):SetPadding(pad(28,16))
   local scroll=new("ScrollBox")
   local slot=page:AddChildToVerticalBox(scroll)
   slot:SetSize({SizeRule=1,Value=1})
   slot:SetPadding({Left=32,Right=24,Top=0,Bottom=20})
   local rows={}
-  local function update(data)
-    local widths={.36,.145,.145,.145,.205}
-    for i,row in ipairs(data) do
-      local old=rows[i]
-      local key=table.concat(row.cells,"\n")..(row.style or "")..row.depth
-      if not old then
-        old={widget=new("Border")}
-        scroll:AddChild(old.widget)
-        rows[i]=old
-      end
-      if old.key~=key then
-        local kind=row.style
-        local line=new("HorizontalBox")
-        local heading=kind=="heading" or kind=="section"
-        local fg=kind=="fault" and red or kind=="section" and blue or
-          (kind=="rack" or kind=="detail" or kind=="heading") and muted or ink
-        for j,value in ipairs(row.cells) do
-          local cell=text(value:gsub("^%s+",""),kind=="section" and 16 or 13,fg,heading or kind=="stage")
-          cell:SetAutoWrapText(true)
-          local s=line:AddChildToHorizontalBox(cell)
-          s:SetSize({SizeRule=1,Value=#row.cells==1 and 1 or widths[j]})
-          s:SetPadding({Left=j==1 and math.min(row.depth,10)*18 or 0,Right=8,Top=0,Bottom=0})
-        end
-        old.widget:SetBrushColor(kind=="heading" and active or kind=="stage" and surface or navy)
-        old.widget:SetPadding(pad(14,kind=="detail" and 3 or 8))
-        old.widget:SetContent(line)
-        old.key=key
+  local widths={.36,.145,.145,.145,.205}
+  local function update(index,row)
+    local old=rows[index]
+    if not row then
+      if old and old.shown then old.widget:SetVisibility(1); old.shown=false end
+      return
+    end
+    if not old then
+      old={widget=new("Border"),switcher=new("WidgetSwitcher")}
+      old.widget:SetContent(old.switcher)
+      scroll:AddChild(old.widget)
+      rows[index]=old
+    end
+    if not old.shown then old.widget:SetVisibility(4); old.shown=true end
+    local kind,depth=row.style,row.depth or 0
+    local count=#row.cells
+    old.layouts=old.layouts or {}
+    local layout=old.layouts[count]
+    if not layout then
+      layout={line=new("HorizontalBox"),cells={},slots={},values={}}
+      old.layouts[count]=layout
+      old.switcher:AddChild(layout.line)
+      for j=1,count do
+        local cell=text("",13,ink,false)
+        layout.cells[j]=cell
+        cell:SetAutoWrapText(true)
+        local slot=layout.line:AddChildToHorizontalBox(cell)
+        slot:SetSize({SizeRule=1,Value=count==1 and 1 or widths[j]})
+        slot:SetPadding({Left=0,Right=8,Top=0,Bottom=0})
+        layout.slots[j]=slot
       end
     end
-    for i=#rows,#data+1,-1 do rows[i].widget:RemoveFromParent(); rows[i]=nil end
+    if old.layout~=layout then
+      old.switcher:SetActiveWidget(layout.line)
+      old.layout=layout
+    end
+    if layout.depth~=depth then
+      layout.slots[1]:SetPadding({Left=math.min(depth,10)*18,Right=8,Top=0,Bottom=0})
+      layout.depth=depth
+    end
+    if old.kind~=kind or not old.styled then
+      old.widget:SetBrushColor(kind=="heading" and active or kind=="stage" and surface or navy)
+      old.widget:SetPadding(pad(14,kind=="detail" and 3 or 8))
+      old.kind,old.styled=kind,true
+    end
+    if layout.kind~=kind or not layout.styled then
+      local fg=kind=="fault" and red or kind=="section" and blue or
+        (kind=="rack" or kind=="detail" or kind=="heading") and muted or ink
+      for _,cell in ipairs(layout.cells) do tint(cell,fg) end
+      layout.kind,layout.styled=kind,true
+    end
+    for j,value in ipairs(row.cells) do
+      if value~=layout.values[j] then
+        layout.cells[j]:SetText(FText((value:gsub("^%s+",""))))
+        layout.values[j]=value
+      end
+    end
   end
   local pages=f.Pages
   local ok,err=pcall(function()
@@ -140,8 +182,9 @@ local function mount(menu,f)
     assert(f.Rail.ItemBox:GetChildIndex(sidebar)>=0,"Company navigation rejected")
   end)
   if not ok then sidebar:RemoveFromParent(); page:RemoveFromParent(); error(err) end
-  return {menu=menu,rail=f.Rail,header=f.Header,pages=pages,page=page,sidebar=sidebar,
-    tab=tab,supply=supply,drain=drain,scroll=scroll,update=update,section="supply"}
+  return {menu=menu,rail=f.Rail,header=f.Header,pages=pages,page=page,sidebar=sidebar,tabs=tabs,
+    first=first,second=second,prev=prev,nextPage=nextPage,position=position,
+    scroll=scroll,update=update,cache={}}
 end
 
 local function paint(control,selected)
@@ -156,10 +199,11 @@ end
 local function close(s)
   if not s.open then return end
   s.open=false
+  s.task=nil
   if valid(s.pages) and same(s.pages:GetActiveWidget(),s.page) and valid(s.previous) then
     s.pages:SetActiveWidget(s.previous)
   end
-  if valid(s.title) and s.title:GetText():ToString()=="Cooling" then s.title:SetText(FText(s.oldTitle)) end
+  if valid(s.title) and s.title:GetText():ToString()==s.option.title then s.title:SetText(FText(s.oldTitle)) end
   for _,part in ipairs(s.hidden) do
     if valid(part.widget) then part.widget:SetVisibility(part.visibility) end
   end
@@ -169,13 +213,11 @@ local function open(s)
   s.previous=s.pages:GetActiveWidget()
   s.hidden={}
   s.open=true
-  s.elapsed=math.huge
   s.pages:SetActiveWidget(s.page)
   if valid(s.header) then
     s.title=s.header.TitleText
     if valid(s.title) then
       s.oldTitle=s.title:GetText():ToString()
-      s.title:SetText(FText("Cooling"))
     end
     for _,field in ipairs({"ActionStack","SubtitleText","TileBox"}) do
       local part=s.header[field]
@@ -186,54 +228,137 @@ local function open(s)
     end
   end
 end
-function M.start(options)
+local PAGE_SIZE=14
+local function display(s,number)
+  local view=s.cache[s.option]
+  local data=view and view[s.section] or {}
+  local head=math.min(#data,s.option.headers or 0)
+  s.total=math.max(1,math.ceil((#data-head)/PAGE_SIZE))
+  s.number=math.max(1,math.min(number,s.total))
+  local label=view and ("Page %d of %d"):format(s.number,s.total) or "Reading equipment..."
+  if s.label~=label then s.position:SetText(FText(label)); s.label=label end
+  local visibility=s.total>1 and 0 or 1
+  s.prev.widget:SetVisibility(visibility)
+  s.nextPage.widget:SetVisibility(visibility)
+  s.pending={data=data,head=head,offset=(s.number-1)*PAGE_SIZE,nextRow=1}
+end
+
+local function paintRows(s)
+  local work=s.pending
+  if not work then return end
+  for i=work.nextRow,math.min(PAGE_SIZE+2,work.nextRow+3) do
+    local index=i<=work.head and i or i+work.offset
+    s.update(i,i<=work.head+PAGE_SIZE and work.data[index] or nil)
+    work.nextRow=i+1
+  end
+  if work.nextRow>PAGE_SIZE+2 then s.pending=nil end
+end
+
+local function selectTab(s,index,option)
+  if not s.open then open(s) end
+  s.index,s.option,s.section=index,option,"supply"
+  s.task=nil
+  s.elapsed=s.option and s.option.refresh or 0
+  if valid(s.title) then s.title:SetText(FText(option.title)) end
+  s.first.caption:SetText(FText(option.first))
+  s.second.caption:SetText(FText(option.second))
+  s.scroll:ScrollToStart()
+  display(s,1)
+end
+
+function M.start(option)
+  -- Both standalone copies use the ModKit event bus to share one rail and timer.
+  local event="jconet:company-systems-v1"
+  if DCT.emit(event,option)>0 then return end
+  local options={option}
+  DCT.on(event,function(entry)
+    options[#options+1]=entry
+    table.sort(options,function(a,b) return a.order<b.order end)
+  end)
   local helpers=get(function() return require("UEHelpers") end)
-  local s,wait,warned=nil,0,false
+  local s,wait,warned,hud=nil,0,false,nil
+  local function localMenu()
+    if not valid(hud) then hud=localHud(helpers) end
+    if valid(hud) then return company(hud) end
+  end
   local function reset()
     if s then
       get(function() close(s) end)
       get(function() s.sidebar:RemoveFromParent() end)
       get(function() s.page:RemoveFromParent() end)
     end
-    s,wait,warned=nil,0,false
+    s,wait,warned,hud=nil,0,false,nil
   end
   DCT.on("map_loaded",reset)
   DCT.key("LEFT_MOUSE_BUTTON",function()
-    if not s or not same(company(helpers),s.menu) then return end
-    if s.tab.widget:IsHovered() then
-      if s.open then close(s) else open(s) end
-    elseif s.open and (s.supply.widget:IsHovered() or s.drain.widget:IsHovered()) then
-      s.section=s.drain.widget:IsHovered() and "drain" or "supply"
+    if not s or not same(localMenu(),s.menu) then return end
+    for i,tab in ipairs(s.tabs) do
+      if tab.widget:IsHovered() then
+        if s.open and s.index==i then close(s) else selectTab(s,i,options[i]) end
+        return
+      end
+    end
+    if not s.open then return end
+    if s.rail:IsHovered() then close(s); return end
+    if s.first.widget:IsHovered() or s.second.widget:IsHovered() then
+      if s.second.widget:IsHovered() and s.option.action then
+        s.option.action()
+        s.elapsed=s.option.refresh
+        return
+      end
+      s.section=s.second.widget:IsHovered() and "drain" or "supply"
       s.scroll:ScrollToStart()
-      s.elapsed=math.huge
-    elseif s.open and s.rail:IsHovered() then close(s) end
+      display(s,1)
+    elseif s.total>1 and (s.prev.widget:IsHovered() or s.nextPage.widget:IsHovered()) then
+      s.scroll:ScrollToStart()
+      display(s,s.number+(s.prev.widget:IsHovered() and -1 or 1))
+    end
   end)
   local function tick()
-    local menu=company(helpers)
+    local menu=localMenu()
     if not menu then if s then close(s) end; return end
     if s and (not same(menu,s.menu) or not valid(s.page) or not valid(s.sidebar)) then reset() end
     if not s then
       if wait>0 then wait=wait-1; return end
       wait=20
       local f=assert(frame(menu),"Company rail or page switcher unavailable")
-      s=mount(menu,f)
-      DCT.log("Cooling mounted in Company / Systems")
+      s=mount(menu,f,options)
+      DCT.log("Systems mounted in Company")
     end
     if s.open and not same(s.pages:GetActiveWidget(),s.page) then close(s) end
-    paint(s.tab,s.open)
+    for i,tab in ipairs(s.tabs) do paint(tab,s.open and s.index==i) end
     if not s.open then return end
-    paint(s.supply,s.section=="supply")
-    paint(s.drain,s.section=="drain")
-    s.elapsed=s.elapsed+50
-    if s.elapsed>=options.refresh then
-      s.elapsed=0
-      s.update(options.render()[s.section])
+    if s.elapsed%250==0 and valid(s.title) and s.title:GetText():ToString()~=s.option.title then
+      s.title:SetText(FText(s.option.title))
     end
+    paint(s.first,s.section=="supply")
+    paint(s.second,s.section=="drain")
+    if s.total>1 then paint(s.prev,false); paint(s.nextPage,false) end
+    s.elapsed=s.elapsed+25
+    if not s.task and s.elapsed>=s.option.refresh then
+      s.elapsed=0
+      s.task=coroutine.create(s.option.render)
+    end
+    if s.task then
+      local ok,result=coroutine.resume(s.task,coroutine.yield)
+      if not ok then s.task=nil; error(result) end
+      if coroutine.status(s.task)=="dead" then
+        s.task=nil
+        s.cache[s.option]=result
+        display(s,s.number)
+      end
+    end
+    paintRows(s)
   end
-  DCT.every(50,function()
+  local idle=4
+  DCT.every(25,function()
+    if not s or not s.open then
+      idle=(idle+1)%5
+      if idle~=0 then return end
+    end
     local ok,err=pcall(tick)
     if not ok and not warned then
-      DCT.warn("Cooling page: %s. Ctrl+F4 remains available.",tostring(err))
+      DCT.warn("Company Systems: %s",tostring(err))
       warned=true
     end
   end)

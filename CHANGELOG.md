@@ -1,3 +1,9 @@
+## 0.4.1
+
+- Share the Company sidebar with AI Platform and cache equipment between scans.
+- Split scans and table updates across frames. Reuse cells and show 14 equipment or detail rows per page.
+- Prefer numeric runtime readings for cooling stages.
+
 ## 0.4.0
 
 - Move Cooling into the Company sidebar under Systems. Show readings in columns on a dedicated page.

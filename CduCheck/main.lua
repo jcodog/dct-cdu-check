@@ -11,6 +11,7 @@ local panel_refresh_ms = whole(cfg.panel_refresh_ms, 600, 3600, 150, 1200)
 local function try(f) local ok,v=pcall(f); if ok then return v end end
 local function valid(o) return o and try(function() return o:IsValid() end)==true end
 local function get(o,k)
+  if o==nil then return end
   local v=try(function() return o[k] end)
   if type(v)=="userdata" then
     local ty=try(function() return v:type() end)
@@ -23,6 +24,7 @@ local function id(o) return valid(o) and try(function() return tostring(o:GetAdd
 local function name(o) return try(function() return o:GetFName():ToString() end) or "Unknown device" end
 local function class(o) return try(function() return o:GetClass():GetFName():ToString() end) or "Unknown" end
 local function enum(kind,n)
+  if n==nil then return end
   if type(n)~="number" then return str(n) end
   local e=StaticFindObject("/Script/AITycoon."..kind)
   local s=valid(e) and try(function() return e:GetNameByValue(n):ToString() end)
@@ -36,9 +38,35 @@ local function notify(s)
   local sub=FindFirstOf("BaquSteamMPSubsystem")
   if valid(sub) then pcall(function() sub:PushNotification(FText(s),0) end) end
 end
-local function snapshot()
+local inventory={}
+local function resetInventory() inventory={} end
+if DCT.on then DCT.on("map_loaded",resetInventory) end
+if DCT.on_spawn then
+  for _,kind in ipairs({"DCTServerRack","DCTUtilityActor","DCTCableInputsComponent"}) do
+    DCT.on_spawn(kind,resetInventory)
+  end
+end
+local function snapshot(pause)
+  -- Ctrl+F4 always performs a fresh scan. The page amortizes global object
+  -- discovery and reads current telemetry and cable links on every refresh.
+  local cache=inventory
+  local function actors(kind)
+    local entry=cache[kind]
+    if not pause or not entry or os.time()-entry.at>=15 then
+      if pause then pause() end
+      entry={at=os.time(),list=DCT.find_all(kind)}
+      cache[kind]=entry
+    end
+    return entry.list
+  end
+  local work=0
+  local function batch()
+    work=work+1
+    if pause and work>=10 then work=0; pause() end
+  end
   local nodes,alerts={},{}
-  local gs=DCT.game_state()
+  local gs=cache.state
+  if not pause or not valid(gs) then gs=DCT.game_state(); cache.state=gs end
   if not valid(gs) then return nodes,{},alerts end
   local infra=get(gs,"Infrastructure")
   local list={}
@@ -64,16 +92,27 @@ local function snapshot()
   -- Live water and drain links are stored on the consumer component.
   -- The similarly named save fields are not present on every live actor.
   local inputs={}
-  for _,component in ipairs(DCT.find_all("DCTCableInputsComponent")) do
-    local owner=try(function() return component:GetOwner() end)
-    if not valid(owner) then owner=try(function() return component:GetOuter() end) end
+  for _,component in ipairs(actors("DCTCableInputsComponent")) do
+    batch()
+    local owner=valid(component) and try(function() return component:GetOwner() end)
+    if not valid(owner) and valid(component) then owner=try(function() return component:GetOuter() end) end
     local key=id(owner)
     if key then
       inputs[key]=inputs[key] or {}
       inputs[key][#inputs[key]+1]=component
     end
   end
+  -- Queue upstream actors instead of keeping live Unreal structs across yields.
+  local queue,queued={},{}
   local function add(o,rack,drainOnly)
+    local key=id(o)
+    if key and not queued[key] then
+      queued[key]=true
+      queue[#queue+1]={actor=o,rack=rack,drain=drainOnly}
+    end
+    return key
+  end
+  local function readActor(o,rack,drainOnly)
     local key=id(o)
     if not key then return end
     if nodes[key] then return key end
@@ -91,30 +130,34 @@ local function snapshot()
     n.name=(custom and custom~="" and custom) or (label and label~="" and label) or device
     n.drainOnly=drainOnly or n.sewer or get(o,"Kind")==4
     drainOnly=n.drainOnly
-    n.ports,n.limit=get(rt,"PluggedCables"),get(o,"MaxConnections")
+    if drainOnly then n.ports,n.limit=get(rt,"PluggedCables"),get(o,"MaxConnections") end
     n.water=n.waterMain or get(o,"Kind")==3
-    n.pressure=get(o,"WaterPressure")
-    n.flow=get(rt,"WaterFlow") or get(o,"WaterFlow")
+    if n.water or drainOnly then n.pressure=get(o,"WaterPressure") end
+    if n.water then n.flow=get(rt,"WaterFlow") or get(o,"WaterFlow") end
     if rack then
       n.demand,n.supply=get(rt,"CoolingDemandKW"),get(rt,"CoolingSupplyKW")
     else
       local cooling=n.cdu or get(o,"Kind")==1 or lower:find("buffertank",1,true)
         or lower:find("cryoplant",1,true)
-      n.demand=get(o,"CoolingDemandKW")
-      n.supply=get(o,"CoolingSupplyKW")
-      n.capacity=try(function() return o:GetCoolingCapacityKW() end) or get(o,"CoolingCapacityKW")
-      -- Kind 3 also includes treatment equipment whose generic utility
-      -- counters are not cooling measurements.
       if cooling then
-        n.demand=n.demand or get(rt,"DemandKW")
-        n.supply=n.supply or get(rt,"DeliveredKW")
-        n.capacity=n.capacity or get(o,"CapacityKW")
+        -- UE4SS may return a non-numeric wrapper for a missing property.
+        -- Use the actual utility counters first, keeping zero readings.
+        n.demand=get(rt,"DemandKW")
+        n.supply=get(rt,"DeliveredKW")
+        n.capacity=get(o,"CapacityKW")
+        if type(n.demand)~="number" then n.demand=get(o,"CoolingDemandKW") end
+        if type(n.supply)~="number" then n.supply=get(o,"CoolingSupplyKW") end
+        if type(n.capacity)~="number" then
+          n.capacity=get(o,"CoolingCapacityKW")
+          if type(n.capacity)~="number" then n.capacity=try(function() return o:GetCoolingCapacityKW() end) end
+        end
         n.effective=get(rt,"EffectiveKW")
       end
-      n.working,n.problem=get(o,"bWorking"),enum("EDCTWaterStageProblem",get(o,"Problem"))
-      n.quality,n.served=get(o,"InputQuality"),get(o,"Served")
+      n.working=get(o,"bWorking")
       n.condition=enum("EDCTUtilityCondition",get(o,"Condition"))
       if n.cdu then
+        n.problem=enum("EDCTWaterStageProblem",get(o,"Problem"))
+        n.quality,n.served=get(o,"InputQuality"),get(o,"Served")
         for _,field in ipairs({"bWorking","Problem","InputQuality","Served"}) do
           if get(o,field)==nil then missing(c.."."..field) end
         end
@@ -159,15 +202,30 @@ local function snapshot()
     end
     return key
   end
-  for _,o in ipairs(DCT.find_all("DCTServerRack")) do add(o,true) end
-  for _,o in ipairs(DCT.find_all("DCTCoolantDistributionUnit")) do add(o,false) end
+  for _,o in ipairs(actors("DCTServerRack")) do batch(); add(o,true) end
+  for _,o in ipairs(actors("DCTCoolantDistributionUnit")) do add(o,false) end
   -- Keep the supply side visible when a broken link separates it from all racks.
   for _,className in ipairs({"DCTUtilityActor","DCTBuildingPipe","DCTWaterMain","DCTSewer"}) do
-    for _,o in ipairs(DCT.find_all(className)) do
-      local kind=get(o,"Kind")
+    for _,o in ipairs(actors(className)) do
+      batch()
+      local kind=valid(o) and get(o,"Kind")
       if kind==1 or kind==3 or kind==4 then add(o,false,kind==4) end
     end
   end
+  local i=1
+  while i<=#queue do
+    batch()
+    local item=queue[i]
+    readActor(item.actor,item.rack,item.drain)
+    i=i+1
+  end
+  -- A disconnected actor may have disappeared between scan slices.
+  for _,node in pairs(nodes) do
+    for _,links in ipairs({node.up,node.drain}) do
+      for j=#links,1,-1 do if not nodes[links[j]] then table.remove(links,j) end end
+    end
+  end
+  if pause then pause() end
   return nodes,graph.build(nodes),alerts
 end
 
@@ -192,7 +250,7 @@ end)
 
 if cfg.show_tab_panel ~= false then
   require("company_panel").start({
-    refresh=panel_refresh_ms,
-    render=function() local _,view=lines(snapshot()); return view end,
+    order=1,title="Cooling",first="Cooling",second="Drainage",headers=2,refresh=panel_refresh_ms,
+    render=function(pause) local _,view=lines(snapshot(pause)); return view end,
   })
 end

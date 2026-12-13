@@ -45,7 +45,11 @@ return function(nodes,rows,alerts)
   local function details(id,pad,depth)
     local n=nodes[id]
     if n.water then
-      put(pad.."Water flow "..reading(n.flow).."  |  pressure "..reading(n.pressure),nil,"detail",depth)
+      if type(n.flow)=="number" or type(n.pressure)=="number" then
+        put(pad.."Water flow "..reading(n.flow).."  |  pressure "..reading(n.pressure),nil,"detail",depth)
+      else
+        put(pad.."Water flow and pressure not exposed",nil,"detail",depth)
+      end
     end
     if n.cdu then
       put(pad.."Problem "..(n.problem or "not exposed").."  |  quality "..reading(n.quality).."  |  served "..reading(n.served))

@@ -47,9 +47,11 @@ local pc=object("LocalController")
 pc.MyHUD=hud
 local renders, mounts, click, reset=0,0
 package.loaded.UEHelpers={GetPlayerController=function() return pc end}
+local events={}
 DCT={
   player=function() error("do not use remote controller when local exists") end,
-  on=function(_,fn) reset=fn end,
+  on=function(name,fn) events[name]=fn; if name=="map_loaded" then reset=fn end end,
+  emit=function(name,arg) if events[name] then events[name](arg); return 1 end; return 0 end,
   key=function(k,fn) assert(k=="LEFT_MOUSE_BUTTON");click=fn end,
   log=function(message) if message:find("mounted",1,true) then mounts=mounts+1 end end,
   warn=function(fmt,...) error(fmt:format(...)) end,
@@ -67,30 +69,51 @@ local build=object("Build")
 root.Pages:add(build)
 root.Pages.active=build
 local module=dofile(arg[1].."/company_panel.lua")
-module.start({refresh=1200,render=function()
-  renders=renders+1
-  return {supply={{depth=0,cells={"Rack","10","10","not exposed",""}}},drain={{depth=0,cells={"Sewer"}}}}
-end})
-local tick=timers[1]
+local actions=0
+local function startAI()
+  module.start({order=2,title="AI Platform",first="Diagnostics",second="Trace",refresh=1500,
+    action=function() actions=actions+1 end,
+    render=function() return {supply={{cells={"Company production"}}}} end})
+end
+local function startCooling()
+  module.start({order=1,title="Cooling",first="Cooling",second="Drainage",refresh=1200,render=function()
+    renders=renders+1
+    local supply={}
+    for i=1,100 do supply[i]={cells={"Rack "..i,tostring(renders),"10","not exposed",""}} end
+    return {supply=supply,drain={{cells={"Sewer"}}}}
+  end})
+end
+if arg[1]=="PlatformProbe" then startAI(); startCooling() else startCooling(); startAI() end
+assert(#timers==1)
+local function tick(n) for i=1,n or 1 do timers[1]() end end
+local function press(w) w.hovered=true; click(); w.hovered=false; tick(5) end
 tick()
 assert(#root.Rail.ItemBox.children==0)
-open=true; tick()
+open=true; tick(5)
 local sidebar=root.Rail.ItemBox.children[1]
-local tab=sidebar.children[2].content
+local tab,ai=sidebar.children[2].content,sidebar.children[3].content
 local page=root.Pages.children[2]
 assert(page and mounts==1 and #root.children==0 and root.Pages.active==build)
-tab.hovered=true; click(); tick()
+local function firstCell() return page.children[2].children[1].content.active.children[1].text end
+press(tab)
 assert(root.Pages.active==page and renders==1 and root.Header.TitleText.text=="Cooling")
-tab.hovered=false
-local drainage=page.children[1].children[2]
-drainage.hovered=true; click(); tick()
-assert(page.children[2].children[1].content.children[1].text=="Sewer")
-drainage.hovered=false
-root.Rail.hovered=true; click(); tick()
+assert(#page.children[2].children==14)
+local toolbar=page.children[1].children
+press(toolbar[5]); assert(firstCell()=="Rack 15")
+press(toolbar[2]); assert(firstCell()=="Sewer")
+press(toolbar[1]); assert(firstCell()=="Rack 1" and renders==1)
+local created=#nodes
+tick(48)
+assert(#nodes==created and renders==2,"refresh must reuse the cells")
+press(ai); assert(firstCell()=="Company production")
+press(toolbar[2]); assert(actions==1)
+press(root.Rail)
 assert(root.Pages.active==build and root.Header.TitleText.text=="Build")
 assert(root.Header.ActionStack.visibility==0)
-tab.hovered=true; click(); tick()
+press(tab)
 open=false; tick(); assert(root.Pages.active==build)
-open=true; tick(); assert(mounts==1 and #root.Pages.children==2)
-reset(); tick(); assert(#root.Rail.ItemBox.children==1 and #root.Pages.children==2)
-print("Company rail, switching, drain tab, close, reopen and map reset passed.")
+local before=renders
+tick(100); assert(renders==before)
+open=true; tick(5); assert(mounts==1 and #root.Pages.children==2)
+reset(); tick(5); assert(#root.Rail.ItemBox.children==1 and #root.Pages.children==2)
+print("Shared rail: 1 timer, 14 of 100 rows, no extra navigation scans or widget allocation on refresh.")
