@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
-      - name: Verify tag and build
+      - name: Validate launcher release and build ZIP
         shell: bash
         run: |
           [[ "$TAG" =~ ^[A-Za-z0-9_-]+-v[0-9]+\.[0-9]+\.[0-9]+$ ]]

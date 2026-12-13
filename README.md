@@ -1,4 +1,4 @@
-# CDU Check 0.2.1 (test build)
+# CDU Check
 
 Open the Tab company menu and click Cooling diagnostics. The panel is separate from Agent Ops. Ctrl+F4 logs the complete view and shows up to three CDU faults, spaced 350 ms apart. Restart after upgrading. No settings, machines, or saves are changed; UI widgets and notifications are local. Works as a read-only mod in co-op, limited to data the guest actually receives (not yet verified in a co-op session).
 
@@ -20,4 +20,8 @@ Select this mod under **My mods → Settings** in DCT Launcher 0.3.0 or newer. R
 
 Regression test from the repo root: `(cd CduCheck && lua ../tests/systems.lua)`.
 
-Build the launcher ZIP with `python tools/pack.py --test-release-mode`. The packer forces the dev-test switch to release mode in the ZIP, if present. It never edits local files. Commit the manifest version, changelog and release notes together, then push a matching numeric tag such as `CduCheck-v0.2.1`. Run **Release mod** from GitHub Actions on main and enter that tag. It defaults to a pre-release. Use stable only after in-game verification. Do not replace published versions.
+Build the launcher ZIP with `python tools/pack.py --test-release-mode`. The packer forces the dev-test switch to release mode in the ZIP, if present. It never edits local files. Commit the manifest version, changelog and release notes together, then push a matching numeric tag such as `CduCheck-v0.2.1`. Run **Release mod** from GitHub Actions on main and enter that tag. It defaults to a pre-release. Use stable only after an in-game smoke test. Do not replace published versions.
+
+For launcher compatibility, the tag, ZIP name, mod folder and manifest must agree. Keep the first line of RELEASE_NOTES.md a plain one-sentence description of the mod; put version changes below it. Ship source Lua and the manifest only. Runtime defaults must work with no config.json. The launcher prefers stable releases over pre-releases, even if the pre-release has a higher version.
+
+See the [DCT Launcher contributor guide](https://github.com/MajinBarx/DCT-Mods/blob/main/CONTRIBUTING.md). Publishing on GitHub does not add this mod to the launcher catalogue; that requires a separate upstream sources.json entry and maintainer approval.

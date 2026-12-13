@@ -39,6 +39,8 @@ def test_release_mode():
 def pack(mod, tag):
     source = ROOT / mod
     manifest_path = source / "mod.json"
+    if manifest_path.is_symlink():
+        raise ValueError("the manifest must be a regular file")
     info = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
     if not isinstance(info, dict) or any(
         not isinstance(info.get(key), str) or not info[key].strip() for key in REQUIRED
@@ -50,11 +52,16 @@ def pack(mod, tag):
     expected = f'{mod}-v{info["version"]}'
     if tag and tag != expected:
         raise ValueError(f"tag {tag!r} does not match manifest ({expected})")
+    notes = (ROOT / "RELEASE_NOTES.md").read_text(encoding="utf-8-sig")
+    first_line = notes.partition("\n")[0].strip()
+    if not first_line or first_line.startswith(("#", "-", "*", "`", ">")):
+        raise ValueError("release notes must start with a plain description for the launcher")
     files = {manifest_path.name: manifest_path.read_bytes()}
     for path in sorted(source.glob("*.lua")):
         data = path.read_bytes()
-        if path.is_symlink() or not re.fullmatch(r"[A-Za-z0-9_-]+\.lua", path.name) or data.startswith(b"\x1bLua"):
+        if path.is_symlink() or not re.fullmatch(r"[A-Za-z0-9_-]+\.lua", path.name) or data.startswith((b"\x1bLua", b"\x1bLJ")):
             raise ValueError(f"not a supported plain Lua source: {path.name}")
+        data.decode("utf-8-sig")
         files[path.name] = release_source(data)
     if info.get("main", "main.lua") not in files:
         raise ValueError("Lua entry point missing")
