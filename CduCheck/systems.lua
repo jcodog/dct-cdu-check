@@ -31,6 +31,7 @@ function X.build(nodes)
     end
     visit(id)
     local supply, demand, capacity=num(n.supply),num(n.demand),num(n.capacity)
+    table.sort(parents[id] or {},function(a,b) return (nodes[a].name or a)<(nodes[b].name or b) end)
     rows[id]={rackCount=racks,unknownDraw=unknown,downstreamDraw=draw,cycle=cycle,
       demand=demand,supply=supply,capacity=capacity,children=parents[id] or {},
       shortage=demand and supply and math.max(0,demand-supply) or nil}

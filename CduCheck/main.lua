@@ -32,7 +32,6 @@ local warned={}
 local function missing(key)
   if not warned[key] then warned[key]=true;DCT.warn("Field unavailable: %s",key) end
 end
-local function fmt(n) return type(n)=="number" and string.format("%.1f",n) or "?" end
 local function notify(s)
   local sub=FindFirstOf("BaquSteamMPSubsystem")
   if valid(sub) then pcall(function() sub:PushNotification(FText(s),0) end) end
@@ -67,19 +66,35 @@ local function snapshot()
     if not key then return end
     if nodes[key] then return key end
     local c=class(o)
-    local rt=rack and get(o,"Runtime") or nil
-    local n={name=name(o),class=c,rack=rack,up={},drain={},edgeLabels={},cdu=c:find("CoolantDistributionUnit",1,true)~=nil}
+    local rt=get(o,"Runtime")
+    local n={name=name(o),class=c,rack=rack,up={},drain={},drainOnly=drainOnly,cdu=c:find("CoolantDistributionUnit",1,true)~=nil}
     nodes[key]=n
     local lower=c:lower()
     n.waterMain=lower:find("watermain",1,true)~=nil
     n.sewer=lower:find("sewer",1,true)~=nil or lower:find("drainoutlet",1,true)~=nil
+    local custom=rack and str(get(o,"CustomRackName"))
+    local label=rack and str(get(o,"RackName"))
+    local device=n.name:gsub("^BP_DCT_",""):gsub("^DCT",""):gsub("_C_(%d+)$"," #%1")
+    n.name=(custom and custom~="" and custom) or (label and label~="" and label) or device
+    n.water=n.waterMain or get(o,"Kind")==3
     n.pressure=get(o,"WaterPressure")
+    n.flow=get(rt,"WaterFlow") or get(o,"WaterFlow")
     if rack then
       n.demand,n.supply=get(rt,"CoolingDemandKW"),get(rt,"CoolingSupplyKW")
     else
+      local cooling=n.cdu or get(o,"Kind")==1 or lower:find("buffertank",1,true)
+        or lower:find("cryoplant",1,true)
       n.demand=get(o,"CoolingDemandKW")
       n.supply=get(o,"CoolingSupplyKW")
       n.capacity=try(function() return o:GetCoolingCapacityKW() end) or get(o,"CoolingCapacityKW")
+      -- Kind 3 also includes treatment equipment whose generic utility
+      -- counters are not cooling measurements.
+      if cooling then
+        n.demand=n.demand or get(rt,"DemandKW")
+        n.supply=n.supply or get(rt,"DeliveredKW")
+        n.capacity=n.capacity or get(o,"CapacityKW")
+        n.effective=get(rt,"EffectiveKW")
+      end
       n.working,n.problem=get(o,"bWorking"),enum("EDCTWaterStageProblem",get(o,"Problem"))
       n.quality,n.served=get(o,"InputQuality"),get(o,"Served")
       n.condition=enum("EDCTUtilityCondition",get(o,"Condition"))
@@ -89,92 +104,37 @@ local function snapshot()
         end
       end
     end
-    local fields=rack and {"CoolingSource"} or {"InputSource","InputSource1","InputSource2","InputSource3","InputSource4","WaterSource"}
-    for _,f in ipairs(fields) do
-      local parent=add(get(o,f),false,drainOnly)
-      if parent and parent~=key then
-        local links=drainOnly and n.drain or n.up
+    local fields=rack and {"CoolingSource","WaterSource"} or {"InputSource","InputSource1","InputSource2","InputSource3","InputSource4","WaterSource"}
+    local linked={}
+    local function link(parent,links)
+      if parent and parent~=key and not linked[parent] then
+        linked[parent]=true
         links[#links+1]=parent
-        n.edgeLabels[parent]=f
       end
     end
+    for _,f in ipairs(fields) do
+      local parent=add(get(o,f),false,drainOnly)
+      link(parent,drainOnly and n.drain or n.up)
+    end
     local drain=add(get(o,"DrainSource"),false,true)
-    if drain and drain~=key then n.drain[#n.drain+1]=drain end
-    if rack and #n.up==0 then
+    link(drain,n.drain)
+    if rack and not valid(get(o,"CoolingSource")) then
       local parent=add(get(rt,"CoolingRoot"),false)
-      if parent and parent~=key then n.up[1]=parent end
+      link(parent,n.up)
     end
     return key
   end
   for _,o in ipairs(DCT.find_all("DCTServerRack")) do add(o,true) end
   for _,o in ipairs(DCT.find_all("DCTCoolantDistributionUnit")) do add(o,false) end
+  -- Keep the supply side visible when a broken link separates it from all racks.
+  for _,o in ipairs(DCT.find_all("DCTUtilityActor")) do
+    local kind=get(o,"Kind")
+    if kind==1 or kind==3 then add(o,false) end
+  end
   return nodes,graph.build(nodes),alerts
 end
 
-local function lines(nodes,rows,alerts)
-  local out={"Cooling systems","Stage draw / supplied / capacity (kW). ? = not exposed.",
-    "Downstream rack draw is reported separately; shared racks are counted once per branch.",""}
-  local printing,shown={},{}
-  local drainNodes={}
-  local function markDrain(key)
-    if drainNodes[key] or not nodes[key] then return end
-    drainNodes[key]=true
-    for _,v in ipairs(nodes[key].drain) do markDrain(v) end
-  end
-  local function walk(key,depth)
-    if #out>=150 then return end
-    local n,r=nodes[key],rows[key]
-    local indent=string.rep("  ",math.min(8,depth))
-    if printing[key] then out[#out+1]=indent.."Loop link: "..n.name;return end
-    if shown[key] then out[#out+1]=indent.."Shared branch: "..n.name;return end
-    shown[key],printing[key]=true,true
-    local s=indent..n.name.."  |  "..fmt(r.demand).." / "..fmt(r.supply).." / "..fmt(r.capacity).." kW"
-    if not n.rack then s=s.."  ["..r.rackCount.." racks, "..fmt(r.downstreamDraw).." kW known draw"..(r.unknownDraw>0 and ", "..r.unknownDraw.." unknown" or "").."]" end
-    if r.shortage and r.shortage>0 then s=s.."  SHORT "..fmt(r.shortage).." kW" end
-    out[#out+1]=s
-    if n.waterMain then out[#out+1]=indent.."  Water mains | pressure: "..fmt(n.pressure) end
-    if n.cdu then
-      local mains,partial=graph.endpoints(nodes,key,"up",function(x) return x.waterMain end)
-      local ns={}
-      for k in pairs(mains) do ns[#ns+1]=nodes[k].name end
-      table.sort(ns)
-      out[#out+1]=indent.."  Feed: "..(#ns>0 and table.concat(ns,", ") or "mains not resolved")..(partial and " (partial trace)" or "")
-      out[#out+1]=indent.."  CDU: "..(n.working==nil and "unknown" or n.working and "working" or "inactive")
-        .."  |  Problem: "..(n.problem or "?").."  |  Input quality: "..fmt(n.quality).."  |  Served: "..fmt(n.served)
-    end
-    if #n.drain>0 then
-      local function route(k,path,seen)
-        if #out>=145 then return end
-        local d=nodes[k]
-        if not d or seen[k] then out[#out+1]=indent.."  Drain: "..path.." -> unresolved or loop";return end
-        markDrain(k)
-        seen[k]=true
-        path=path.." -> "..d.name
-        if d.sewer or #d.drain==0 then
-          out[#out+1]=indent.."  Drain: "..path..(d.sewer and " (outlet)" or " (end not verified)")
-          for _,a in ipairs(alerts[k] or {}) do out[#out+1]=indent.."    ! "..a end
-        else
-          for _,nextId in ipairs(d.drain) do route(nextId,path,seen) end
-        end
-        seen[k]=nil
-      end
-      for _,d in ipairs(n.drain) do route(d,n.name,{[key]=true}) end
-    end
-    for _,a in ipairs(alerts[key] or {}) do out[#out+1]=indent.."  ! "..a end
-    table.sort(r.children,function(a,b) return nodes[a].name<nodes[b].name end)
-    for _,child in ipairs(r.children) do walk(child,depth+1) end
-    printing[key]=nil
-  end
-  local roots={}
-  for _,n in pairs(nodes) do for _,d in ipairs(n.drain) do markDrain(d) end end
-  for k,n in pairs(nodes) do if #n.up==0 and (not drainNodes[k] or n.rack or n.waterMain) then roots[#roots+1]=k end end
-  table.sort(roots,function(a,b) return nodes[a].name<nodes[b].name end)
-  for _,k in ipairs(roots) do walk(k,0) end
-  for k in pairs(nodes) do if not shown[k] and not drainNodes[k] then walk(k,0) end end
-  if #out==4 then out[#out+1]="No cooling devices or racks visible in this save." end
-  if #out>=150 then out[#out+1]="Display limit reached." end
-  return table.concat(out,"\n")
-end
+local lines=require("overview")
 
 DCT.key("F4",{"CONTROL"},function()
   local nodes,rows,alerts=snapshot()
@@ -182,8 +142,9 @@ DCT.key("F4",{"CONTROL"},function()
   if max_fault_toasts == 0 then return end
   local count=0
   for key,n in pairs(nodes) do
-    if n.cdu and (n.working==false or alerts[key]) and count<max_fault_toasts then
-      local text=n.name..": "..((alerts[key] or {})[1] or n.problem or "inactive: no reason exposed")
+    local short=rows[key].shortage
+    if n.cdu and (n.working==false or alerts[key] or (short and short>0.001)) and count<max_fault_toasts then
+      local text=n.name..": "..((alerts[key] or {})[1] or (short and short>0.001 and string.format("short %.1f kW",short)) or n.problem or "inactive: no reason exposed")
       count=count+1
       DCT.after(350*count,function() notify(text) end)
     end
@@ -193,7 +154,7 @@ end)
 
 if cfg.show_tab_panel ~= false then
   require("company_panel").start({
-    title="Cooling diagnostics", top=68, refresh=panel_refresh_ms,
+    title="Cooling overview", top=68, refresh=panel_refresh_ms,
     render=function() return lines(snapshot()) end,
   })
 end

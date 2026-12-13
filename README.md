@@ -1,20 +1,20 @@
 # CDU Check
 
-Open the Tab company menu and click Cooling diagnostics. The panel is separate from Agent Ops. Ctrl+F4 logs the complete view and shows up to three CDU faults, spaced 350 ms apart. Restart after upgrading. No settings, machines, or saves are changed; UI widgets and notifications are local. Works as a read-only mod in co-op, limited to data the guest actually receives (not yet verified in a co-op session).
+In **Tab → Company**, click **Cooling overview** at the upper right. Click the same control to close the report. Ctrl+F4 writes the report to UE4SS.log and can show up to three CDU notifications. Restart after installation.
 
-The panel uses actual device references (CoolingSource, CoolingRoot, InputSource, WaterSource), not proximity or English alert keywords. If a live reference is absent, a branch may remain incomplete; do not assume its devices are disconnected. Treat direct kW readings and aggregate downstream rack demand as different measurements. A question mark means not exposed. Served and InputQuality are shown as raw values, not labelled as kW. An overload is shown as a measured shortfall only when draw and supply are both available. Other blockage causes are from the game's localized device alerts or the CDU's own Problem field. Cooling air and chilled water are not treated as the same link.
+Follow the indented feed from mains through treatment and cooling equipment to individual racks. The drain section lists incoming connections separately. Missing links can also mean the client cannot see the data.
 
-Validation still required in the installed build: open and close Tab across all stock pages and after changing maps, then verify one cryo unit feeding three tanks and eight racks on one tank. Disconnect power or water on a disposable save; confirm that the first affected stage and downstream racks match the physical setup. Check one non-English UI and one co-op guest. If the panel cannot mount, Ctrl+F4 remains available and the log records the widget boundary that failed.
+Each cooling row shows its own demand, delivered cooling and capacity in kW. Effective capacity is listed separately. Known rack demand counts each downstream rack once per feed. Water pressure, flow, quality and served values are separate readings. Missing readings say “not exposed”.
 
-0.2.1 follows split/combined supply inputs and displays the separate drain route. A mains or sewer endpoint is only labelled when recognised; an unexposed connection is shown as an unresolved route, not guessed. Water pressure and game warning text are not presented as kW.
+The first measured shortage or offline stage is marked from the supply end. A branch warning alone does not prove every rack lost cooling. At a junction with multiple feeds, attribution restarts because another feed may compensate.
 
-Open **Tab → Cooling diagnostics** while in a save. The panel is separate from Agent Ops. Ctrl+F4 still writes the full cooling report.
+This read-only build needs in-game verification on host and guest, including reopening Company, changing maps and interrupting and restoring a stage on a disposable save.
 
 ## Launcher settings
 
 Select this mod under **My mods → Settings** in DCT Launcher 0.3.0 or newer. Restart the game after changing settings. Missing, invalid or out-of-range settings use the defaults.
 
-- **Show Cooling Diagnostics in Tab:** Turn this off to use only the Ctrl+F4 log report.
+- **Show Cooling Overview in Tab:** Turn this off to use only the Ctrl+F4 log report.
 - **Fault notifications per scan:** Applies to Ctrl+F4. Set 0 to write the report without any notifications.
 - **Panel refresh interval:** Higher values reduce how often the open panel scans your cooling system.
 

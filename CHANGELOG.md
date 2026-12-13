@@ -1,3 +1,8 @@
+## 0.3.0
+
+- Open Cooling overview in Company with a mouse click. Close it from the same button.
+- Follow shared feeds, stage readings, branch faults and separate drain connections. In-game verification is pending.
+
 ## 0.2.3
 
 Uses the local HUD in multiplayer and reports mount failures. The panel shows the full cooling trace even when no fault is active. Ctrl+F4 still writes the same report.

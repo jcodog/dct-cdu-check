@@ -7,7 +7,10 @@ local function valid(o) return o and get(function() return o:IsValid() end) == t
 
 local function company_menu(helpers)
   local pc = helpers and get(helpers.GetPlayerController)
-  if not valid(pc) then pc = DCT.player() end
+  if not valid(pc) then
+    local candidate=DCT.player()
+    if valid(candidate) and get(function() return candidate:IsLocalController() end) then pc=candidate end
+  end
   if not valid(pc) then return end
   local hud = get(function() return pc:GetHUD() end)
   if not valid(hud) then hud = get(function() return pc.MyHUD end) end
@@ -54,24 +57,20 @@ local function mount(menu, options)
     w:SetVisibility(3)
     return w
   end
-  local function button(box, label)
-    local b = new("Button")
-    b:SetContent(text(label))
-    box:AddChildToVerticalBox(b)
-    return b
-  end
-
   local col = new("VerticalBox")
-  local toggle = button(col, options.title)
+  local toggle = new("Button")
+  toggle:SetBackgroundColor({R=0.02,G=0.32,B=0.47,A=1})
+  local label = text("  "..options.title.."  +  ")
+  toggle:SetContent(label)
+  col:AddChildToVerticalBox(toggle):SetHorizontalAlignment(3)
   local body = new("Border")
   body:SetBrushColor({R=0.025,G=0.04,B=0.07,A=0.99})
   body:SetPadding({Left=14,Top=10,Right=14,Bottom=10})
   local content = new("VerticalBox")
   content:AddChildToVerticalBox(text(options.title))
-  local action = options.action and button(content, options.action_label)
   local size = new("SizeBox")
-  size:SetWidthOverride(490)
-  size:SetHeightOverride(320)
+  size:SetWidthOverride(780)
+  size:SetHeightOverride(500)
   local scroll = new("ScrollBox")
   local report = text("")
   report:SetAutoWrapText(true)
@@ -85,45 +84,54 @@ local function mount(menu, options)
     local slot = parent:AddChildToCanvas(col)
     if not valid(slot) then error("Canvas did not return a slot") end
     slot:SetAutoSize(true)
-    local edge = options.left and 0 or 1
-    slot:SetAnchors({Minimum={X=edge,Y=0},Maximum={X=edge,Y=0}})
-    slot:SetAlignment({X=edge,Y=0})
-    slot:SetPosition({X=options.left and 280 or -16,Y=options.top})
+    slot:SetAnchors({Minimum={X=1,Y=0},Maximum={X=1,Y=0}})
+    slot:SetAlignment({X=1,Y=0})
+    slot:SetPosition({X=-16,Y=options.top})
     slot:SetZOrder(50)
   else
     local slot = parent:AddChildToOverlay(col)
     if not valid(slot) then error("Overlay did not return a slot") end
-    slot:SetHorizontalAlignment(options.left and 1 or 3)
+    slot:SetHorizontalAlignment(3)
     slot:SetVerticalAlignment(1)
-    slot:SetPadding({Left=options.left and 280 or 0,Top=options.top,Right=16,Bottom=0})
+    slot:SetPadding({Left=0,Top=options.top,Right=16,Bottom=0})
   end
-  return {toggle=toggle,body=body,report=report,action=action,open=false,elapsed=0}
+  return {toggle=toggle,body=body,report=report,label=label,col=col,open=false,elapsed=0}
 end
 
 function M.start(options)
   local helpers = get(function() return require("UEHelpers") end)
   local current, state, attempts, ticks
   local function reset()
+    if state and valid(state.col) then get(function() state.col:RemoveFromParent() end) end
     current, state, attempts, ticks = nil, nil, 0, 0
   end
   reset()
   DCT.on("map_loaded", reset)
   DCT.log("%s registered for the Tab company menu.", options.title)
-  DCT.every(40, function()
+  local function show(open)
+    state.open=open
+    state.body:SetVisibility(open and 0 or 2)
+    state.label:SetText(FText("  "..options.title..(open and "  [Close]  " or "  +  ")))
+    state.elapsed=options.refresh
+  end
+  -- A complete click can fall between timer ticks. Use the same game-thread
+  -- mouse binding as the Locations page, scoped to our local hovered button.
+  DCT.key("LEFT_MOUSE_BUTTON", function()
+    if not state or not valid(state.toggle) then return end
+    local menu=company_menu(helpers)
+    if menu and (get(function() return menu:GetAddress() end) or menu)==current
+        and state.toggle:IsHovered() then show(not state.open) end
+  end)
+  DCT.every(50, function()
     local menu = company_menu(helpers)
     if not valid(menu) then
-      if state then
-        state.toggle_down,state.action_down=false,false
-        if state.open then
-          state.open=false
-          get(function() state.body:SetVisibility(2) end)
-        end
-      end
+      if state and state.open and valid(state.body) then show(false) end
       return
     end
     local id = get(function() return menu:GetAddress() end) or menu
-    if current ~= id then
-      current, state, attempts, ticks = id, nil, 0, 0
+    if current ~= id or (state and not valid(state.toggle)) then
+      reset()
+      current=id
     end
     if not state then
       ticks=ticks+1
@@ -137,22 +145,8 @@ function M.start(options)
       state=mounted
       DCT.log("%s mounted in the Tab company menu.",options.title)
     end
-    if not valid(state.toggle) then return end
-    local function pressed(widget)
-      return valid(widget) and get(function() return widget:IsPressed() end)==true
-    end
-    local down=pressed(state.toggle)
-    if down and not state.toggle_down then
-      state.open=not state.open
-      state.body:SetVisibility(state.open and 0 or 2)
-      state.elapsed=options.refresh
-    end
-    state.toggle_down=down
     if state.open then
-      local action=pressed(state.action)
-      if action and not state.action_down then options.action(); state.elapsed=options.refresh end
-      state.action_down=action
-      state.elapsed=state.elapsed+40
+      state.elapsed=state.elapsed+50
       if state.elapsed>=options.refresh then
         local ok,value=pcall(options.render)
         state.report:SetText(FText(ok and value or "Live data unavailable. See UE4SS.log."))

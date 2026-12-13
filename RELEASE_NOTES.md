@@ -1,3 +1,3 @@
-See how racks, cooling stages and water mains are connected from the Tab company menu.
+View cooling from mains to racks in Tab → Company, with separate drain routes and branch fault indicators.
 
-Uses the local HUD in multiplayer and reports mount failures. The panel shows the full cooling trace even when no fault is active. Ctrl+F4 still writes the same report.
+Click Cooling overview to open or close it. Ctrl+F4 writes the same report to UE4SS.log. In-game testing is pending.
