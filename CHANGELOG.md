@@ -1,0 +1,16 @@
+# CDU Check changelog
+
+## 0.2.1
+
+- Trace cooling supply from racks through intermediate stages to the mains, with a separate drain path.
+- Identify shared sections, partial paths and measurable shortages without double-counting downstream racks.
+- Test-build status: graph regression checks passed; live widget and water links still need verification.
+
+## 0.2.0
+
+- Add a Cooling Diagnostics panel in the Tab company menu.
+- Use device classes, game alert causes and water-stage state instead of English keyword matching.
+
+## 0.1.0
+
+- Initial read-only diagnostic hotkey.
