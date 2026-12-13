@@ -1,5 +1,9 @@
 # CDU Check changelog
 
+## 0.2.2
+
+- Adds launcher controls for the Tab panel, its refresh interval and Ctrl+F4 notifications.
+
 ## 0.2.1
 
 - Trace cooling supply from racks through intermediate stages to the mains, with a separate drain path.

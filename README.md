@@ -8,6 +8,14 @@ Validation still required in the installed build: open and close Tab across all 
 
 0.2.1 follows split/combined supply inputs and displays the separate drain route. A mains or sewer endpoint is only labelled when recognised; an unexposed connection is shown as an unresolved route, not guessed. Water pressure and game warning text are not presented as kW.
 
+## Launcher settings
+
+Select this mod under **My mods → Settings** in DCT Launcher 0.3.0 or newer. Restart the game after changing settings. Missing, invalid or out-of-range settings use the defaults.
+
+- **Show Cooling Diagnostics in Tab:** Turn this off to use only the Ctrl+F4 log report.
+- **Fault notifications per scan:** Applies to Ctrl+F4. Set 0 to write the report without any notifications.
+- **Panel refresh interval:** Higher values reduce how often the open panel scans your cooling system.
+
 ## Releases
 
 Regression test from the repo root: `(cd CduCheck && lua ../tests/systems.lua)`.

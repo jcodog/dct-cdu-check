@@ -1,1 +1,3 @@
-Read-only rack-to-mains cooling diagnostics in the Tab menu. Experimental: live topology and widget behaviour still need verification.
+Adds launcher controls for the Tab panel, its refresh interval and Ctrl+F4 notifications.
+
+In DCT Launcher 0.3.0 or newer, select this mod under **My mods → Settings**. Restart the game after changing settings.

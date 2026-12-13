@@ -47,4 +47,4 @@ jobs:
             options=()
           fi
           gh release create "$TAG" "dist/$TAG.zip" --verify-tag \
-            --title "$TAG" --notes-file RELEASE_NOTES.md "${options[@]}"
+            --title "CDU Check ${TAG##*-v}" --notes-file RELEASE_NOTES.md "${options[@]}"

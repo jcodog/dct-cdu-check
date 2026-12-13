@@ -9,7 +9,7 @@ local function widget(tree,kind)
   return w
 end
 
-function M.start(render)
+function M.start(render, refresh_ms)
   local state, failure, showing
   local function mount(menu)
     local tree=menu.WidgetTree
@@ -77,12 +77,12 @@ function M.start(render)
     if down and not state.down then
       state.open=not state.open
       state.body:SetVisibility(state.open and 0 or 2)
-      state.elapsed=1200
+      state.elapsed=refresh_ms
     end
     state.down=down
     if state.open then
       state.elapsed=state.elapsed+150
-      if state.elapsed>=1200 then
+      if state.elapsed>=refresh_ms then
         local ok,value=pcall(render)
         state.text:SetText(FText(ok and value or "Cooling data unavailable. Check UE4SS.log."))
         if not ok and not state.warned then state.warned=true;DCT.warn("Cooling snapshot failed: %s",tostring(value)) end

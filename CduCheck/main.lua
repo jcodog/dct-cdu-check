@@ -1,4 +1,13 @@
 local graph = require("systems")
+local cfg = DCT.config({ show_tab_panel = true, max_fault_toasts = 3, panel_refresh_ms = 1200 })
+local function whole(value, min, max, step, fallback)
+  if type(value) ~= "number" or value < min or value > max or (value - min) % step ~= 0 then
+    return fallback
+  end
+  return math.floor(value)
+end
+local max_fault_toasts = whole(cfg.max_fault_toasts, 0, 3, 1, 3)
+local panel_refresh_ms = whole(cfg.panel_refresh_ms, 600, 3600, 150, 1200)
 local function try(f) local ok,v=pcall(f); if ok then return v end end
 local function valid(o) return o and try(function() return o:IsValid() end)==true end
 local function get(o,k)
@@ -170,9 +179,10 @@ end
 DCT.key("F4",{"CONTROL"},function()
   local nodes,rows,alerts=snapshot()
   DCT.log("%s",lines(nodes,rows,alerts))
+  if max_fault_toasts == 0 then return end
   local count=0
   for key,n in pairs(nodes) do
-    if n.cdu and (n.working==false or alerts[key]) and count<3 then
+    if n.cdu and (n.working==false or alerts[key]) and count<max_fault_toasts then
       local text=n.name..": "..((alerts[key] or {})[1] or n.problem or "inactive: no reason exposed")
       count=count+1
       DCT.after(350*count,function() notify(text) end)
@@ -181,4 +191,6 @@ DCT.key("F4",{"CONTROL"},function()
   if count==0 then notify("No active CDU fault reported. Full system trace in UE4SS.log.") end
 end)
 
-require("company_panel").start(function() return lines(snapshot()) end)
+if cfg.show_tab_panel ~= false then
+  require("company_panel").start(function() return lines(snapshot()) end, panel_refresh_ms)
+end

@@ -1,9 +1,51 @@
 {
   "id": "CduCheck",
   "name": "CDU Check",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "author": "JCoNet LTD",
   "description": "Read-only cooling and water system diagnostics in the Tab company menu.",
   "min_modkit": "0.2.1",
-  "multiplayer": "any"
+  "multiplayer": "any",
+  "settings": [
+    {
+      "key": "show_tab_panel",
+      "type": "bool",
+      "default": true,
+      "label": {
+        "en": "Show Cooling Diagnostics in Tab"
+      },
+      "help": {
+        "en": "Turn this off to use only the Ctrl+F4 log report."
+      }
+    },
+    {
+      "key": "max_fault_toasts",
+      "type": "number",
+      "default": 3,
+      "label": {
+        "en": "Fault notifications per scan"
+      },
+      "help": {
+        "en": "Applies to Ctrl+F4. Set 0 to write the report without any notifications."
+      },
+      "min": 0,
+      "max": 3,
+      "step": 1
+    },
+    {
+      "key": "panel_refresh_ms",
+      "type": "number",
+      "default": 1200,
+      "label": {
+        "en": "Panel refresh interval"
+      },
+      "help": {
+        "en": "Higher values reduce how often the open panel scans your cooling system."
+      },
+      "min": 600,
+      "max": 3600,
+      "step": 150,
+      "unit": "ms"
+    }
+  ]
 }
