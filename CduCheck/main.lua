@@ -192,5 +192,8 @@ DCT.key("F4",{"CONTROL"},function()
 end)
 
 if cfg.show_tab_panel ~= false then
-  require("company_panel").start(function() return lines(snapshot()) end, panel_refresh_ms)
+  require("company_panel").start({
+    title="Cooling diagnostics", top=68, refresh=panel_refresh_ms,
+    render=function() return lines(snapshot()) end,
+  })
 end

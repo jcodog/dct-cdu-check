@@ -1,7 +1,7 @@
 {
   "id": "CduCheck",
   "name": "CDU Check",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "author": "JCoNet LTD",
   "description": "Read-only cooling and water system diagnostics in the Tab company menu.",
   "min_modkit": "0.2.1",

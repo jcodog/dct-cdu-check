@@ -13,7 +13,7 @@ FindFirstOf = function()
   return {IsValid = function() return true end, PushNotification = function() notify = notify + 1 end}
 end
 FText = function(value) return value end
-package.loaded.company_panel = {start = function(_, ms) refresh = ms end}
+package.loaded.company_panel = {start = function(panel) refresh = panel.refresh end}
 dofile("CduCheck/main.lua")
 assert(refresh == 1200)
 hotkey()

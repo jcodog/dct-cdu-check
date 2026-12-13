@@ -1,5 +1,3 @@
-Trace cooling and water supply from racks to mains and find which stage is short on capacity.
+See how racks, cooling stages and water mains are connected from the Tab company menu.
 
-Adds launcher controls for the Tab panel, its refresh interval and Ctrl+F4 notifications.
-
-In DCT Launcher 0.3.0 or newer, select this mod under **My mods → Settings**. Restart the game after changing settings.
+Uses the local HUD in multiplayer and reports mount failures. The panel shows the full cooling trace even when no fault is active. Ctrl+F4 still writes the same report.

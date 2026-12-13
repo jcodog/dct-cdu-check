@@ -8,6 +8,8 @@ Validation still required in the installed build: open and close Tab across all 
 
 0.2.1 follows split/combined supply inputs and displays the separate drain route. A mains or sewer endpoint is only labelled when recognised; an unexposed connection is shown as an unresolved route, not guessed. Water pressure and game warning text are not presented as kW.
 
+Open **Tab → Cooling diagnostics** while in a save. The panel is separate from Agent Ops. Ctrl+F4 still writes the full cooling report.
+
 ## Launcher settings
 
 Select this mod under **My mods → Settings** in DCT Launcher 0.3.0 or newer. Restart the game after changing settings. Missing, invalid or out-of-range settings use the defaults.
