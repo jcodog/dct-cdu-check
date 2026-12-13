@@ -22,7 +22,9 @@ Select this mod under **My mods → Settings** in DCT Launcher 0.3.0 or newer. R
 
 Regression test from the repo root: `(cd CduCheck && lua ../tests/systems.lua)`.
 
-Build the launcher ZIP with `python tools/pack.py --test-release-mode`. The packer forces the dev-test switch to release mode in the ZIP, if present. It never edits local files. Commit the manifest version, changelog and release notes together, then push a matching numeric tag such as `CduCheck-v0.2.1`. Run **Release mod** from GitHub Actions on main and enter that tag. It defaults to a pre-release. Use stable only after an in-game smoke test. Do not replace published versions.
+Each push to main runs **Release mod**. Playable builds use the manifest version if it is higher than existing tags. Otherwise the workflow increments the highest patch number and records it in a GitHub-signed manifest commit. It packages the tagged version and publishes the ZIP as Latest. A manual run on main can retry an interrupted release.
+
+For a local ZIP, run `python tools/pack.py --test-release-mode`. The packer forces the dev-test switch off in the ZIP and leaves the source unchanged.
 
 For launcher compatibility, the tag, ZIP name, mod folder and manifest must agree. Keep the first line of RELEASE_NOTES.md a plain one-sentence description of the mod; put version changes below it. Ship source Lua and the manifest only. Runtime defaults must work with no config.json. The launcher prefers stable releases over pre-releases, even if the pre-release has a higher version.
 

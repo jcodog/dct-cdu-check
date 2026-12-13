@@ -1,50 +1,27 @@
 name: Release mod
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: Existing mod version tag
-        required: true
-        type: string
-      stable:
-        description: Publish as stable (only after in-game verification)
-        default: false
-        type: boolean
+
 permissions:
   contents: write
 concurrency:
-  group: release-${{ inputs.tag }}
+  group: release-main
   cancel-in-progress: false
+
 jobs:
   release:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    env:
-      TAG: ${{ inputs.tag }}
-      STABLE: ${{ inputs.stable }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           fetch-depth: 0
-      - name: Validate launcher release and build ZIP
-        shell: bash
-        run: |
-          [[ "$TAG" =~ ^[A-Za-z0-9_-]+-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          git merge-base --is-ancestor "refs/tags/$TAG" HEAD
-          git checkout --detach "refs/tags/$TAG"
-          python3 tools/pack.py --tag "$TAG" --test-release-mode
-      - name: Publish GitHub release
-        shell: bash
-        run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "This version already has a release. Bump the version rather than replacing its ZIP."
-            exit 1
-          fi
-          options=(--prerelease)
-          if [[ "$STABLE" == true ]]; then
-            [[ "$TAG" != PlatformProbe-* ]] || { echo "PlatformProbe is a developer preview only."; exit 1; }
-            options=()
-          fi
-          gh release create "$TAG" "dist/$TAG.zip" --verify-tag \
-            --title "CDU Check ${TAG##*-v}" --notes-file RELEASE_NOTES.md "${options[@]}"
+          persist-credentials: false
+      - name: Check version selection and release safeguards
+        run: python3 -B tools/test_release.py
+      - name: Version, package and publish playable builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B tools/release.py
