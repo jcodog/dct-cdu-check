@@ -1,8 +1,8 @@
 # CDU Check
 
-In **Tab → Company**, click **Cooling overview** at the upper right. Click the same control to close the report. Ctrl+F4 writes the report to UE4SS.log and can show up to three CDU notifications. Restart after installation.
+Open **Tab → Company → Systems → Cooling**. Select **Drainage** to follow the outlet connections. Select another Company page or click Cooling again to return. Ctrl+F4 logs both routes and can show up to three CDU notifications. Restart after installation.
 
-Follow the indented feed from mains through treatment and cooling equipment to individual racks. The drain section lists incoming connections separately. Missing links can also mean the client cannot see the data.
+Follow the indented feed from mains through treatment and cooling equipment to individual racks. Drainage starts at the sewer and lists connected repeaters, collectors and consumers. Port counts describe occupied connections. They do not measure flow. Missing links can also mean the client cannot see the data.
 
 Each cooling row shows its own demand, delivered cooling and capacity in kW. Effective capacity is listed separately. Known rack demand counts each downstream rack once per feed. Water pressure, flow, quality and served values are separate readings. Missing readings say “not exposed”.
 
@@ -14,7 +14,7 @@ This read-only build needs in-game verification on host and guest, including reo
 
 Select this mod under **My mods → Settings** in DCT Launcher 0.3.0 or newer. Restart the game after changing settings. Missing, invalid or out-of-range settings use the defaults.
 
-- **Show Cooling Overview in Tab:** Turn this off to use only the Ctrl+F4 log report.
+- **Show Cooling in Company:** Turn this off to use only the Ctrl+F4 log report.
 - **Fault notifications per scan:** Applies to Ctrl+F4. Set 0 to write the report without any notifications.
 - **Panel refresh interval:** Higher values reduce how often the open panel scans your cooling system.
 

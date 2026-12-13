@@ -21,6 +21,17 @@ cryo.Runtime={DemandKW=45,DeliveredKW=45,EffectiveKW=60}
 cryo.CapacityKW=55
 local sewer=actor("DCTSewer",4)
 local collector=actor("DrainCollector",4,sewer)
+local components={}
+local function connect(consumer,source)
+  local states={{Kind=4,Source=source}}
+  function states:GetArrayNum() return #self end
+  components[#components+1]={States=states,GetOwner=function() return consumer end}
+end
+local repeater=actor("DrainRepeater",4,sewer)
+collector.InputSource=repeater
+collector.Runtime.PluggedCables=21
+collector.MaxConnections=24
+local isolated=actor("DrainSpare",4)
 local tanks={}
 for i,total in ipairs({5,8,8}) do
   local tank=actor("BufferTank"..i,3,cryo)
@@ -28,7 +39,7 @@ for i,total in ipairs({5,8,8}) do
   for j=1,total do
     local rack=actor("Rack"..i.."."..j)
     rack.CoolingSource=tank
-    rack.DrainSource=collector
+    connect(rack,collector)
     rack.Runtime={CoolingDemandKW=10,CoolingSupplyKW=10}
     racks[#racks+1]=rack
   end
@@ -37,7 +48,12 @@ DCT={
   config=function() return {show_tab_panel=false,max_fault_toasts=0} end,
   key=function(_,_,fn) scan=fn end,
   game_state=function() return gs end,
-  find_all=function(c) return c=="DCTServerRack" and racks or {} end,
+  find_all=function(c)
+    if c=="DCTServerRack" then return racks end
+    if c=="DCTCableInputsComponent" then return components end
+    if c=="DCTUtilityActor" then return {collector,repeater,isolated,sewer} end
+    return {}
+  end,
   log=function(_,value) report=value end,
 }
 dofile("CduCheck/main.lua")
@@ -49,6 +65,8 @@ assert(has("Effective capacity 60.0 kW"))
 assert(has("Water flow not exposed  |  pressure 1.0"))
 assert(has("BufferTank1  [5 racks]") and has("BufferTank2  [8 racks]") and has("BufferTank3  [8 racks]"))
 assert(has("DrainCollector")>has("\nDrain") and has("Sewer (outlet)"))
+assert(has("Rack1.1 -> DrainCollector") and has("DrainCollector -> DrainRepeater  ports 21/24"))
+assert(has("DrainRepeater -> Sewer") and has("DrainSpare -> not exposed"))
 assert(not has("FIRST FAULT"))
 tanks[2].bWorking=false
 racks[6].Runtime.CoolingSupplyKW=3

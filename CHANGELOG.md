@@ -1,3 +1,8 @@
+## 0.4.0
+
+- Move Cooling into the Company sidebar under Systems. Show readings in columns on a dedicated page.
+- Trace drainage through live cable inputs. List standalone drains even when an outlet is missing.
+
 ## 0.3.0
 
 - Open Cooling overview in Company with a mouse click. Close it from the same button.

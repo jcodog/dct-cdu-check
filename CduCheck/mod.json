@@ -1,7 +1,7 @@
 {
   "id": "CduCheck",
   "name": "CDU Check",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "author": "JCoNet LTD",
   "description": "Read-only cooling and water system diagnostics in the Tab company menu.",
   "min_modkit": "0.2.1",
@@ -12,7 +12,7 @@
       "type": "bool",
       "default": true,
       "label": {
-        "en": "Show Cooling Overview in Tab"
+        "en": "Show Cooling in Company"
       },
       "help": {
         "en": "Turn this off to use only the Ctrl+F4 log report."

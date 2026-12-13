@@ -1,3 +1,3 @@
-View cooling from mains to racks in Tab → Company, with separate drain routes and branch fault indicators.
+Trace cooling and drainage from the Systems section of the Company sidebar.
 
-Click Cooling overview to open or close it. Ctrl+F4 writes the same report to UE4SS.log. In-game testing is pending.
+Open Cooling and switch to Drainage for the sewer, repeaters, collectors and their connected equipment. Ctrl+F4 logs both views. In-game verification is pending.

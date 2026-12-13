@@ -61,6 +61,18 @@ local function snapshot()
       for _,a in ipairs(v) do addAlert(a) end
     else addAlert(v) end
   end
+  -- Live water and drain links are stored on the consumer component.
+  -- The similarly named save fields are not present on every live actor.
+  local inputs={}
+  for _,component in ipairs(DCT.find_all("DCTCableInputsComponent")) do
+    local owner=try(function() return component:GetOwner() end)
+    if not valid(owner) then owner=try(function() return component:GetOuter() end) end
+    local key=id(owner)
+    if key then
+      inputs[key]=inputs[key] or {}
+      inputs[key][#inputs[key]+1]=component
+    end
+  end
   local function add(o,rack,drainOnly)
     local key=id(o)
     if not key then return end
@@ -72,10 +84,14 @@ local function snapshot()
     local lower=c:lower()
     n.waterMain=lower:find("watermain",1,true)~=nil
     n.sewer=lower:find("sewer",1,true)~=nil or lower:find("drainoutlet",1,true)~=nil
-    local custom=rack and str(get(o,"CustomRackName"))
+    local custom=str(get(o,rack and "CustomRackName" or "CustomName"))
     local label=rack and str(get(o,"RackName"))
     local device=n.name:gsub("^BP_DCT_",""):gsub("^DCT",""):gsub("_C_(%d+)$"," #%1")
+    if n.name:find("^BP_DCT_") then device=device:gsub("(%l)(%u)","%1 %2") end
     n.name=(custom and custom~="" and custom) or (label and label~="" and label) or device
+    n.drainOnly=drainOnly or n.sewer or get(o,"Kind")==4
+    drainOnly=n.drainOnly
+    n.ports,n.limit=get(rt,"PluggedCables"),get(o,"MaxConnections")
     n.water=n.waterMain or get(o,"Kind")==3
     n.pressure=get(o,"WaterPressure")
     n.flow=get(rt,"WaterFlow") or get(o,"WaterFlow")
@@ -116,6 +132,25 @@ local function snapshot()
       local parent=add(get(o,f),false,drainOnly)
       link(parent,drainOnly and n.drain or n.up)
     end
+    local function readInputs(component)
+      local states=get(component,"States")
+      local count=try(function() return states:GetArrayNum() end) or 0
+      for i=1,count do
+        local state=try(function() return states[i] end)
+        local source=get(state,"Source")
+        local kind=get(source,"Kind") or get(state,"Kind")
+        if kind==4 then
+          link(add(source,false,true),n.drain)
+        elseif not drainOnly and (kind==1 or kind==3) then
+          link(add(source,false,false),n.up)
+        end
+      end
+    end
+    if inputs[key] then
+      for _,component in ipairs(inputs[key]) do readInputs(component) end
+    else
+      readInputs(get(o,"Inputs"))
+    end
     local drain=add(get(o,"DrainSource"),false,true)
     link(drain,n.drain)
     if rack and not valid(get(o,"CoolingSource")) then
@@ -127,9 +162,11 @@ local function snapshot()
   for _,o in ipairs(DCT.find_all("DCTServerRack")) do add(o,true) end
   for _,o in ipairs(DCT.find_all("DCTCoolantDistributionUnit")) do add(o,false) end
   -- Keep the supply side visible when a broken link separates it from all racks.
-  for _,o in ipairs(DCT.find_all("DCTUtilityActor")) do
-    local kind=get(o,"Kind")
-    if kind==1 or kind==3 then add(o,false) end
+  for _,className in ipairs({"DCTUtilityActor","DCTBuildingPipe","DCTWaterMain","DCTSewer"}) do
+    for _,o in ipairs(DCT.find_all(className)) do
+      local kind=get(o,"Kind")
+      if kind==1 or kind==3 or kind==4 then add(o,false,kind==4) end
+    end
   end
   return nodes,graph.build(nodes),alerts
 end
@@ -138,7 +175,8 @@ local lines=require("overview")
 
 DCT.key("F4",{"CONTROL"},function()
   local nodes,rows,alerts=snapshot()
-  DCT.log("%s",lines(nodes,rows,alerts))
+  local report=lines(nodes,rows,alerts)
+  DCT.log("%s",report)
   if max_fault_toasts == 0 then return end
   local count=0
   for key,n in pairs(nodes) do
@@ -154,7 +192,7 @@ end)
 
 if cfg.show_tab_panel ~= false then
   require("company_panel").start({
-    title="Cooling overview", top=68, refresh=panel_refresh_ms,
-    render=function() return lines(snapshot()) end,
+    refresh=panel_refresh_ms,
+    render=function() local _,view=lines(snapshot()); return view end,
   })
 end
