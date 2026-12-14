@@ -20,7 +20,7 @@ Select this mod under **My mods → Settings** in DCT Launcher 0.3.0 or newer. R
 
 Regression test from the repo root: `(cd CduCheck && lua ../tests/systems.lua)`.
 
-Each push to main runs **Release mod**. Playable builds use the manifest version if it is higher than existing tags. Otherwise the workflow increments the highest patch number and records it in a GitHub-signed manifest commit. It packages the tagged version and publishes the ZIP as Latest. A manual run on main can retry an interrupted release.
+Each push to main runs **Release mod**. Playable builds use the manifest version if it is higher than existing tags. Otherwise the workflow increments the highest patch number and records it in a GitHub-signed manifest commit. It packages the tagged version and publishes the ZIP as an [Experimental] prerelease. A manual run on main can retry an interrupted release.
 
 For a local ZIP, run `python tools/pack.py --test-release-mode`. The packer forces the dev-test switch off in the ZIP and leaves the source unchanged.
 

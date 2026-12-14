@@ -79,7 +79,8 @@ def main():
     if changed:
         head = commit_version(repo, head, tag, path.read_bytes())
     run("gh", "release", "create", tag, f"dist/{tag}.zip", "--repo", repo,
-        "--target", head, "--latest", "--title", f"{info['name']} {version}",
+        "--target", head, "--prerelease", "--latest=false",
+        "--title", f"[Experimental] {info['name']} {version}",
         "--notes-file", "RELEASE_NOTES.md")
     print(f"Published {tag} at {head}")
 
