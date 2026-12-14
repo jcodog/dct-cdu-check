@@ -3,12 +3,9 @@ local function reading(value)
   return string.format("%.1f",value)
 end
 
-local function fault(n,row)
-  if n.working==false or n.condition=="Offline" then return "OFFLINE" end
-  if row.shortage and row.shortage>0.001 then return "SHORT "..reading(row.shortage).." kW" end
-end
+local fault=require("fault")
 
-return function(nodes,rows,alerts)
+local function report(nodes,rows,alerts)
   local out, drains, roots, other, shown = {}, {}, {}, {}, {}
   local view={supply={},drain={}}
   local current=view.supply
@@ -44,12 +41,8 @@ return function(nodes,rows,alerts)
   put("Cooling kW     demand / delivered / capacity",{"Equipment","Demand (kW)","Delivered (kW)","Capacity (kW)","Status"},"heading")
   local function details(id,pad,depth)
     local n=nodes[id]
-    if n.water then
-      if type(n.flow)=="number" or type(n.pressure)=="number" then
-        put(pad.."Water flow "..reading(n.flow).."  |  pressure "..reading(n.pressure),nil,"detail",depth)
-      else
-        put(pad.."Water flow and pressure not exposed",nil,"detail",depth)
-      end
+    if n.water and type(n.pressure)=="number" then
+      put(pad.."Water pressure "..reading(n.pressure),nil,"detail",depth)
     end
     if n.cdu then
       put(pad.."Problem "..(n.problem or "not exposed").."  |  quality "..reading(n.quality).."  |  served "..reading(n.served))
@@ -109,6 +102,7 @@ return function(nodes,rows,alerts)
   for id,n in pairs(nodes) do if not shown[id] and not n.drainOnly then system(id) end end
   if #other>0 then put("\nZero demand, no exposed feed  |  "..names(other)) end
 
+  if #drains==0 then return table.concat(out,"\n"),view end
   current=view.drain
   put("\nDrain  |  "..#drains.." devices  /  "..drainFaults.." offline",nil,"section")
   put("Drain routes",{"Drain route","Ports used","Total ports","Pressure","Outlet"},"heading")
@@ -150,3 +144,5 @@ return function(nodes,rows,alerts)
   for _,id in ipairs(drains) do if not visited[id] then trace(id,0,{}) end end
   return table.concat(out,"\n"),view
 end
+
+return report

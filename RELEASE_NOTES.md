@@ -1,3 +1,3 @@
-Keep your place in Cooling when switching between Company sidebar pages.
+Cooling groups connected supply lines and shows rack demand, delivered cooling and measured faults.
 
-With both updated mods loaded, Cooling and AI Platform have separate pages under Systems. Returning to Cooling restores the selected view and page number. In-game verification is pending.
+Draft for testing. Expand a line to inspect branches and affected racks. Drainage appears only for relevant equipment. The page reuses unchanged connections and spreads reads and row creation across updates. Live performance and multiplayer checks are pending.

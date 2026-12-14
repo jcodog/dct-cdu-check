@@ -24,3 +24,14 @@ pipes.other.up={"other"}
 mains,partial=G.endpoints(pipes,"rack","up",function(n) return n.waterMain end)
 assert(mains.main and partial)
 print("Whole-route tests passed: shared mains, separate sewer route, partial branch.")
+
+local cache={}
+local rows,groups=G.build(x,cache)
+local original=cache.topology
+x.r1.demand=25
+rows=G.build(x,cache)
+assert(cache.topology==original and rows.cryo.downstreamDraw==95)
+x.r1.up={}
+G.build(x,cache)
+assert(cache.topology~=original)
+print("Rack totals updated without rebuilding paths. Rewiring invalidated the topology.")

@@ -5,7 +5,11 @@ function methods:IsA(c) return self.kind == c.kind end
 function methods:IsHovered() return self.hovered == true end
 function methods:SetVisibility(v) self.visibility=v end
 function methods:SetText(v) self.text=v end
-function methods:SetContent(v) self.content=v end
+function methods:SetContent(v) self.content=v; return self end
+function methods:GetParent() return self.parent end
+function methods:SetSelected(v) self.selected=v end
+function methods:IsSelected() return self.selected end
+function methods:SetRenderOpacity(v) self.opacity=v end
 function methods:RemoveFromParent() table.remove(self.parent.children) end
 function methods:add(v) v.parent=self; self.children[#self.children+1]=v; return self end
 methods.AddChildToVerticalBox=methods.add
@@ -26,12 +30,19 @@ function methods:GetChildAt(i) return self.children[i+1] end
 for _,m in ipairs({"SetColorAndOpacity","SetSize","SetBrushColor","SetPadding","SetWidthOverride","SetHeightOverride",
   "SetAutoWrapText","SetHorizontalAlignment","SetVerticalAlignment",
   "SetAutoSize","SetAnchors","SetAlignment","SetPosition","SetZOrder"}) do methods[m]=function() end end
+function methods:SetColorAndOpacity(v) self.tint=v.SpecifiedColor end
 local function object(kind)
   local o=setmetatable({kind=kind,children={},Font={}}, {__index=methods})
   nodes[#nodes+1]=o
   return o
 end
-function StaticFindObject(path) return object(path:match("[^.]+$")) end
+local stockFont=object("IconFont")
+utf8=utf8 or {char=function(code) return tostring(code) end}
+function StaticFindObject(path)
+  local x=object(path:match("[^.]+$"))
+  function x:Len() return 1 end
+  return x
+end
 function StaticConstructObject(c) return object(c.kind) end
 FText=function(s) return s end
 FName=FText
@@ -59,9 +70,21 @@ DCT={
 }
 root.Rail=object("DCTNavRail")
 root.Rail.ItemBox=object("VerticalBox")
+local stock=object("StockItem")
+stock.Button=object("Button")
+stock.Button.selected=true
+stock.SelectedBar=object("SelectedBar")
+stock.IconGlyph=object("TextBlock")
+stock.IconGlyph.Font={FontObject=stockFont,Size=16}
+stock.IconGlyph.parent=object("SizeBox")
+stock.IconGlyph.parent.WidthOverride=20
+stock.LabelText=object("TextBlock")
+root.Rail.Items={ForEach=function(_,fn) fn(1,{get=function() return stock end}) end}
 root.Header=object("DCTPageHeader")
 root.Header.TitleText=object("TextBlock")
 root.Header.TitleText.text="Build"
+root.Header.SubtitleText=object("TextBlock")
+root.Header.SubtitleText.text="Build subtitle"
 root.Header.ActionStack=object("HorizontalBox")
 root.Header.ActionStack.visibility=0
 root.Pages=object("WidgetSwitcher")
@@ -71,16 +94,18 @@ root.Pages.active=build
 local module=dofile(arg[1].."/company_panel.lua")
 local actions=0
 local function startAI()
-  module.start({order=2,title="AI Platform",first="Diagnostics",second="Trace",refresh=1500,
+  module.start({order=2,title="AI Token Diagnostics",glyph=0xE322,subtitle="Credits",first="Diagnostics",second="Trace",refresh=1500,
     action=function() actions=actions+1 end,
     render=function() return {supply={{cells={"Company production"}}}} end})
 end
 local function startCooling()
-  module.start({order=1,title="Cooling",first="Cooling",second="Drainage",refresh=1200,render=function()
+  module.start({order=1,title="Cooling",subtitle="Lines",glyph=0xEB3B,first="Cooling",second="Drainage",refresh=1200,render=function()
     renders=renders+1
     local supply={}
     for i=1,100 do supply[i]={cells={"Rack "..i,tostring(renders),"10","not exposed",""}} end
-    return {supply=supply,drain={{cells={"Sewer"}}}}
+    supply[1].key="s1"
+    supply[1].details={{cells={"Branch 1"}}}
+    return {supply=supply,index={s1=1},drain={{cells={"Sewer"}}}}
   end})
 end
 if arg[1]=="PlatformProbe" then startAI(); startCooling() else startCooling(); startAI() end
@@ -93,27 +118,48 @@ open=true; tick(5)
 local sidebar=root.Rail.ItemBox.children[1]
 local tab,ai=sidebar.children[2].content,sidebar.children[3].content
 local page=root.Pages.children[2]
+local icon=tab.content.children[1].content
+local chip=ai.content.children[1].content
+assert(icon.text==utf8.char(0xEB3B) and chip.text==utf8.char(0xE322))
+assert(icon.Font.FontObject==stockFont and chip.Font.Size==16)
+local plain=icon.tint
+tab.hovered=true;tick(5)
+assert(icon.tint~=plain and icon.tint==tab.content.children[2].tint)
+tab.hovered=false
+module.start({order=0,title="Late",refresh=1200,first="Late",second="Late",render=function() error("wrong page") end})
 assert(page and mounts==1 and #root.children==0 and root.Pages.active==build)
 local function firstCell() return root.Pages.active.children[2].children[1].content.active.children[1].text end
 press(tab)
 assert(root.Pages.active==page and renders==1 and root.Header.TitleText.text=="Cooling")
+assert(stock.Button.selected==false and stock.SelectedBar.opacity==0)
+assert(root.Header.SubtitleText.text=="Lines" and icon.tint.G==.56)
+assert(#page.children[2].children<=5)
+tick(16)
 assert(#page.children[2].children==14)
 local toolbar=page.children[1].children
 press(toolbar[5]); assert(firstCell()=="Rack 15")
 press(toolbar[2]); assert(firstCell()=="Sewer")
-press(toolbar[1]); assert(firstCell()=="Rack 1" and renders==1)
+press(toolbar[1]); assert(firstCell()=="+   Rack 1" and renders==1)
+local line=page.children[2].children[1]
+local beforeExpand=renders
+press(line)
+assert(firstCell()=="-   Rack 1" and renders==beforeExpand)
+press(line)
+assert(firstCell()=="+   Rack 1" and renders==beforeExpand)
 local created=#nodes
 tick(48)
 assert(#nodes==created and renders==2,"refresh must reuse the cells")
 local aiPage=root.Pages.children[3]
 assert(aiPage and aiPage~=page and #sidebar.children==3)
-local aiToolbar=aiPage.children[1].children
+assert(#aiPage.children==0,"hidden page must stay lazy")
 assert(toolbar[1].content.text=="Cooling" and toolbar[2].content.text=="Drainage")
-assert(aiToolbar[1].content.text=="Diagnostics")
+
 press(toolbar[2])
-press(ai)
+press(ai); tick(2)
+local aiToolbar=aiPage.children[1].children
+assert(aiToolbar[1].content.text=="Diagnostics")
 assert(root.Pages.active==aiPage and firstCell()=="Company production")
-assert(root.Header.TitleText.text=="AI Platform")
+assert(root.Header.TitleText.text=="AI Token Diagnostics" and chip.tint.G==.56 and icon.tint.G~=.56)
 press(aiToolbar[2]); assert(actions==1)
 press(tab)
 assert(root.Pages.active==page and firstCell()=="Sewer","restore the independent drainage view")
@@ -123,10 +169,31 @@ assert(firstCell()=="Rack 15","restore the independent cooling page number")
 press(root.Rail)
 assert(root.Pages.active==build and root.Header.TitleText.text=="Build")
 assert(root.Header.ActionStack.visibility==0)
+assert(root.Header.SubtitleText.text=="Build subtitle" and stock.Button.selected and stock.SelectedBar.opacity==1)
+local stable=#nodes
+local scans=renders
+press(tab)
+local warm=renders
+open=false;tick()
+for i=1,100 do tick() end
+assert(warm==renders and renders<=scans+1)
+open=true;tick(5)
+for i=1,12 do
+  press(tab)
+  open=false;tick()
+  open=true;tick(5)
+  assert(#nodes==stable and #root.Rail.ItemBox.children==1 and #root.Pages.children==3)
+end
 press(tab)
 open=false; tick(); assert(root.Pages.active==build)
 local before=renders
 tick(100); assert(renders==before)
 open=true; tick(5); assert(mounts==1 and #root.Pages.children==3)
-reset(); tick(5); assert(#root.Rail.ItemBox.children==1 and #root.Pages.children==3)
-print("Separate Systems pages: 1 timer, 14 of 100 rows, no extra navigation scans or widget allocation on refresh.")
+reset(); tick(5); assert(#root.Rail.ItemBox.children==1 and #root.Pages.children==4)
+local errors={}
+DCT.warn=function(fmt,msg) errors[#errors+1]=msg end
+local late=root.Rail.ItemBox.children[1].children[2].content
+press(late)
+tick(120)
+assert(#errors==1,"duplicate panel errors")
+print("Separate pages, stock glyph slots, late registration, expansion, 12 reopen cycles, one timer and hidden idle passed.")

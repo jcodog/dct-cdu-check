@@ -19,16 +19,25 @@ local function get(o,k)
   end
   return v
 end
-local function str(v) return type(v)=="string" and v or try(function() return v:ToString() end) end
+local function str(v)
+  if type(v)=="string" then return v end
+  if v~=nil then return try(function() return v:ToString() end) end
+end
 local function id(o) return valid(o) and try(function() return tostring(o:GetAddress()) end) or nil end
-local function name(o) return try(function() return o:GetFName():ToString() end) or "Unknown device" end
 local function class(o) return try(function() return o:GetClass():GetFName():ToString() end) or "Unknown" end
+local enumCache={}
 local function enum(kind,n)
   if n==nil then return end
   if type(n)~="number" then return str(n) end
-  local e=StaticFindObject("/Script/AITycoon."..kind)
+  local key=kind..tostring(n)
+  if enumCache[key] then return enumCache[key] end
+  local e=try(function() return StaticFindObject("/Script/AITycoon."..kind) end)
   local s=valid(e) and try(function() return e:GetNameByValue(n):ToString() end)
-  return s and s~="None" and (s:match("([^:]+)$") or s) or tostring(n)
+  if s and s~="None" then enumCache[key]=s:match("([^:]+)$") or s end
+  if kind=="EDCTDeviceCondition" and not enumCache[key] then
+    enumCache[key]=({[0]="Ok","Warning","Broken","Starting"})[n]
+  end
+  return enumCache[key]
 end
 local warned={}
 local function missing(key)
@@ -38,18 +47,26 @@ local function notify(s)
   local sub=FindFirstOf("BaquSteamMPSubsystem")
   if valid(sub) then pcall(function() sub:PushNotification(FText(s),0) end) end
 end
-local inventory={}
+local inventory,ready,worldKey={},nil,nil
 local function resetInventory() inventory={} end
-if DCT.on then DCT.on("map_loaded",resetInventory) end
+if DCT.on then
+  DCT.on("map_loaded",function(world) ready=nil; worldKey=id(world); resetInventory() end)
+  DCT.on("game_ready",function(gs)
+    if not valid(gs) then return end
+    ready=gs
+    worldKey=id(try(function() return gs:GetWorld() end))
+    resetInventory()
+  end)
+end
 if DCT.on_spawn then
-  for _,kind in ipairs({"DCTServerRack","DCTUtilityActor","DCTCableInputsComponent"}) do
+  for _,kind in ipairs({"DCTServerRack","DCTUtilityActor","DCTCableInputsComponent","DCTCoolantDistributionUnit","DCTBuildingPipe","DCTWaterMain","DCTSewer"}) do
     DCT.on_spawn(kind,resetInventory)
   end
 end
 local function snapshot(pause)
   -- Ctrl+F4 always performs a fresh scan. The page amortizes global object
   -- discovery and reads current telemetry and cable links on every refresh.
-  local cache=inventory
+  local cache=pause and inventory or {}
   local function actors(kind)
     local entry=cache[kind]
     if not pause or not entry or os.time()-entry.at>=15 then
@@ -62,12 +79,15 @@ local function snapshot(pause)
   local work=0
   local function batch()
     work=work+1
-    if pause and work>=10 then work=0; pause() end
+    if pause and work>=6 then work=0; pause() end
   end
   local nodes,alerts={},{}
-  local gs=cache.state
-  if not pause or not valid(gs) then gs=DCT.game_state(); cache.state=gs end
-  if not valid(gs) then return nodes,{},alerts end
+  local gs=valid(ready) and ready or cache.state
+  if not valid(gs) then gs=DCT.game_state(); cache.state=gs end
+  if not valid(gs) then return nodes,{},alerts,{} end
+  local world=id(try(function() return gs:GetWorld() end))
+  if worldKey and worldKey~=world then return nodes,{},alerts,{} end
+  local function here(o) return valid(o) and (not world or id(try(function() return o:GetWorld() end))==world) end
   local infra=get(gs,"Infrastructure")
   local list={}
   local function addAlert(a)
@@ -91,53 +111,67 @@ local function snapshot(pause)
   end
   -- Live water and drain links are stored on the consumer component.
   -- The similarly named save fields are not present on every live actor.
-  local inputs={}
-  for _,component in ipairs(actors("DCTCableInputsComponent")) do
-    batch()
-    local owner=valid(component) and try(function() return component:GetOwner() end)
-    if not valid(owner) and valid(component) then owner=try(function() return component:GetOuter() end) end
-    local key=id(owner)
-    if key then
-      inputs[key]=inputs[key] or {}
-      inputs[key][#inputs[key]+1]=component
+  local entries=actors("DCTCableInputsComponent")
+  local inputs=cache.inputs
+  if cache.entries~=entries then
+    inputs={}
+    for _,component in ipairs(entries) do
+      batch()
+      local owner=valid(component) and try(function() return component:GetOwner() end)
+      if not valid(owner) and valid(component) then owner=try(function() return component:GetOuter() end) end
+      local key=id(owner)
+      if key then
+        inputs[key]=inputs[key] or {}
+        inputs[key][#inputs[key]+1]=component
+      end
     end
+    cache.entries,cache.inputs=entries,inputs
   end
   -- Queue upstream actors instead of keeping live Unreal structs across yields.
-  local queue,queued={},{}
+  local queue,queued,inletOwner={},{},{}
   local function add(o,rack,drainOnly)
     local key=id(o)
     if key and not queued[key] then
+      if not here(o) then return end
       queued[key]=true
-      queue[#queue+1]={actor=o,rack=rack,drain=drainOnly}
+      queue[#queue+1]={actor=o,id=key,rack=rack,drain=drainOnly}
     end
     return key
   end
+  cache.classes=cache.classes or {}
   local function readActor(o,rack,drainOnly)
     local key=id(o)
     if not key then return end
     if nodes[key] then return key end
-    local c=class(o)
+    local c=cache.classes[key] or class(o)
+    cache.classes[key]=c
     local rt=get(o,"Runtime")
-    local n={name=name(o),class=c,rack=rack,up={},drain={},drainOnly=drainOnly,cdu=c:find("CoolantDistributionUnit",1,true)~=nil}
+    local n={class=c,rack=rack,up={},drain={},drainOnly=drainOnly,cdu=c:find("CoolantDistributionUnit",1,true)~=nil}
     nodes[key]=n
     local lower=c:lower()
     n.waterMain=lower:find("watermain",1,true)~=nil
     n.sewer=lower:find("sewer",1,true)~=nil or lower:find("drainoutlet",1,true)~=nil
     local custom=str(get(o,rack and "CustomRackName" or "CustomName"))
     local label=rack and str(get(o,"RackName"))
-    local device=n.name:gsub("^BP_DCT_",""):gsub("^DCT",""):gsub("_C_(%d+)$"," #%1")
-    if n.name:find("^BP_DCT_") then device=device:gsub("(%l)(%u)","%1 %2") end
-    n.name=(custom and custom~="" and custom) or (label and label~="" and label) or device
-    n.drainOnly=drainOnly or n.sewer or get(o,"Kind")==4
+    n.inlet=lower:find("combinerinlet",1,true)~=nil
+    n.air=lower:find("crac",1,true) or lower:find("aircondition",1,true)
+    n.duct=lower:find("airduct",1,true)
+    n.liquid=lower:find("buffertank",1,true) or lower:find("cryoplant",1,true)
+    local device=c:gsub("^BP_DCT_",""):gsub("^DCT",""):gsub("_C$",""):gsub("(%l)(%u)","%1 %2")
+    n.name=(custom and custom~="" and custom) or (label and label~="" and label)
+      or (rack and "Rack" or n.cdu and "CDU" or n.inlet and "Inlet" or device)
+    local kind=not rack and get(o,"Kind")
+    n.drainOnly=drainOnly or n.sewer or kind==4
     drainOnly=n.drainOnly
     if drainOnly then n.ports,n.limit=get(rt,"PluggedCables"),get(o,"MaxConnections") end
-    n.water=n.waterMain or get(o,"Kind")==3
+    n.water=n.waterMain or kind==3
     if n.water or drainOnly then n.pressure=get(o,"WaterPressure") end
-    if n.water then n.flow=get(rt,"WaterFlow") or get(o,"WaterFlow") end
+    n.requiresDrain=not rack and get(o,"bRequiresDrain")==true
     if rack then
+      n.condition=enum("EDCTDeviceCondition",get(o,"Condition"))
       n.demand,n.supply=get(rt,"CoolingDemandKW"),get(rt,"CoolingSupplyKW")
     else
-      local cooling=n.cdu or get(o,"Kind")==1 or lower:find("buffertank",1,true)
+      local cooling=n.cdu or kind==1 or lower:find("buffertank",1,true)
         or lower:find("cryoplant",1,true)
       if cooling then
         -- UE4SS may return a non-numeric wrapper for a missing property.
@@ -154,7 +188,7 @@ local function snapshot(pause)
         n.effective=get(rt,"EffectiveKW")
       end
       n.working=get(o,"bWorking")
-      n.condition=enum("EDCTUtilityCondition",get(o,"Condition"))
+      n.condition=enum("EDCTDeviceCondition",get(o,"Condition"))
       if n.cdu then
         n.problem=enum("EDCTWaterStageProblem",get(o,"Problem"))
         n.quality,n.served=get(o,"InputQuality"),get(o,"Served")
@@ -181,7 +215,7 @@ local function snapshot(pause)
       for i=1,count do
         local state=try(function() return states[i] end)
         local source=get(state,"Source")
-        local kind=get(source,"Kind") or get(state,"Kind")
+        local kind=valid(source) and get(source,"Kind") or get(state,"Kind")
         if kind==4 then
           link(add(source,false,true),n.drain)
         elseif not drainOnly and (kind==1 or kind==3) then
@@ -189,21 +223,37 @@ local function snapshot(pause)
         end
       end
     end
-    if inputs[key] then
-      for _,component in ipairs(inputs[key]) do readInputs(component) end
-    else
-      readInputs(get(o,"Inputs"))
+    local connected=false
+    for _,component in ipairs(inputs[key] or {}) do
+      if valid(component) then readInputs(component); connected=true end
+    end
+    if not connected then
+      local direct=get(o,"Inputs")
+      if valid(direct) then readInputs(direct) end
     end
     local drain=add(get(o,"DrainSource"),false,true)
     link(drain,n.drain)
-    if rack and not valid(get(o,"CoolingSource")) then
-      local parent=add(get(rt,"CoolingRoot"),false)
-      link(parent,n.up)
+    -- CoolingRoot is a summary, never a direct edge.
+    if not n.inlet and lower:find("combiner",1,true) then
+      local ports=get(o,"Inlets")
+      for i=1,try(function() return ports:GetArrayNum() end) or 0 do
+        local inlet=try(function() return ports[i] end)
+        if valid(inlet) then
+          local inletKey=add(inlet,false,drainOnly)
+          if inletKey then inletOwner[inletKey]=key end
+        end
+      end
+    end
+    if n.inlet then
+      local owner=try(function() return o:GetOwner() end)
+      if valid(owner) and class(owner):lower():find("combiner",1,true) then
+        n.combiner=add(owner,false,drainOnly)
+      end
     end
     return key
   end
   for _,o in ipairs(actors("DCTServerRack")) do batch(); add(o,true) end
-  for _,o in ipairs(actors("DCTCoolantDistributionUnit")) do add(o,false) end
+  for _,o in ipairs(actors("DCTCoolantDistributionUnit")) do batch(); add(o,false) end
   -- Keep the supply side visible when a broken link separates it from all racks.
   for _,className in ipairs({"DCTUtilityActor","DCTBuildingPipe","DCTWaterMain","DCTSewer"}) do
     for _,o in ipairs(actors(className)) do
@@ -214,10 +264,23 @@ local function snapshot(pause)
   end
   local i=1
   while i<=#queue do
-    batch()
+    if pause and i%2==1 then pause() end
     local item=queue[i]
     readActor(item.actor,item.rack,item.drain)
     i=i+1
+  end
+  for j,entry in ipairs(queue) do
+    if pause and j%16==1 then pause() end
+    if not valid(entry.actor) then nodes[entry.id]=nil end
+  end
+  for key,n in pairs(nodes) do
+    local owner=nodes[n.combiner or inletOwner[key]]
+    if owner and (#n.up>0 or #n.drain>0) then
+      local edges=n.drainOnly and owner.drain or owner.up
+      local exists=false
+      for _,v in ipairs(edges) do if v==key then exists=true end end
+      if not exists then table.insert(edges,key) end
+    end
   end
   -- A disconnected actor may have disappeared between scan slices.
   for _,node in pairs(nodes) do
@@ -226,10 +289,18 @@ local function snapshot(pause)
     end
   end
   if pause then pause() end
-  return nodes,graph.build(nodes),alerts
+  local units=0
+  local function step()
+    units=units+1
+    if pause and units>=96 then units=0; pause() end
+  end
+  local rows,groups=graph.build(nodes,cache,step)
+  return nodes,rows,alerts,groups,step
 end
 
 local lines=require("overview")
+local routes=require("routes")
+local fault=require("fault")
 
 DCT.key("F4",{"CONTROL"},function()
   local nodes,rows,alerts=snapshot()
@@ -238,9 +309,9 @@ DCT.key("F4",{"CONTROL"},function()
   if max_fault_toasts == 0 then return end
   local count=0
   for key,n in pairs(nodes) do
-    local short=rows[key].shortage
-    if n.cdu and (n.working==false or alerts[key] or (short and short>0.001)) and count<max_fault_toasts then
-      local text=n.name..": "..((alerts[key] or {})[1] or (short and short>0.001 and string.format("short %.1f kW",short)) or n.problem or "inactive: no reason exposed")
+    local problem=fault(n,rows[key])
+    if n.cdu and (problem or alerts[key]) and count<max_fault_toasts then
+      local text=n.name..": "..((alerts[key] or {})[1] or problem)
       count=count+1
       DCT.after(350*count,function() notify(text) end)
     end
@@ -251,6 +322,11 @@ end)
 if cfg.show_tab_panel ~= false then
   require("company_panel").start({
     order=1,title="Cooling",first="Cooling",second="Drainage",headers=2,refresh=panel_refresh_ms,
-    render=function(pause) local _,view=lines(snapshot(pause)); return view end,
+    subtitle="Supply lines and rack cooling",glyph=0xEB3B,
+    generation=function() return inventory end,
+    render=function(pause)
+      local nodes,rows,alerts,groups,step=snapshot(pause)
+      return routes(nodes,rows,alerts,groups,step)
+    end,
   })
 end

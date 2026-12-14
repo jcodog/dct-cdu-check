@@ -1,14 +1,12 @@
 # CDU Check
 
-Open **Tab → Company → Systems → Cooling**. Select **Drainage** to follow the outlet connections. Both views share a snapshot. Use Previous and Next for longer routes. Select another Company page or click Cooling again to return. Ctrl+F4 logs both routes and can show up to three CDU notifications. Restart after installation.
+Open **Tab → Company → Systems → Cooling** and select a supply line to see its branches and racks. Use Previous and Next for long routes. Drainage appears for drain equipment, connections or explicit requirements. Ctrl+F4 makes a fresh report and can show up to three CDU notifications.
 
-Follow the indented feed from mains through treatment and cooling equipment to individual racks. Drainage starts at the sewer and lists connected repeaters, collectors and consumers. Port counts describe occupied connections. They do not measure flow. Missing links can also mean the client cannot see the data.
+Line totals count each connected rack once. Expand a line for individual device demand, delivery and capacity in kW. Blank cells mean no reading. A measured zero appears as 0.0. Effective capacity and water pressure are separate.
 
-Each cooling row shows its own demand, delivered cooling and capacity in kW. Effective capacity is listed separately. Known rack demand counts each downstream rack once per feed. Water pressure, flow, quality and served values are separate readings. Missing readings say “not exposed”.
+The first measured fault is traced from the supply end. Attribution restarts at a junction with multiple feeds because another feed may compensate. A missing link can also mean the client cannot see the data.
 
-The first measured shortage or offline stage is marked from the supply end. A branch warning alone does not prove every rack lost cooling. At a junction with multiple feeds, attribution restarts because another feed may compensate.
-
-This read-only build needs in-game verification on host and guest, including reopening Company, changing maps and interrupting and restoring a stage on a disposable save.
+Live performance, visual layout and host and guest behaviour still need testing on disposable saves.
 
 ## Launcher settings
 

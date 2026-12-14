@@ -2,7 +2,7 @@ package.path="CduCheck/?.lua;"..package.path
 local racks,report,scan={},nil,nil
 local searches=0
 local function actor(name,kind,input)
-  local a={Kind=kind,InputSource=input,Runtime={}}
+  local a={RackName=name,Kind=kind,InputSource=input,Runtime={}}
   function a:IsValid() return true end
   function a:GetAddress() return name end
   function a:GetClass() return self end
@@ -62,20 +62,20 @@ dofile("CduCheck/main.lua")
 scan()
 local function has(s) return report:find(s,1,true) end
 assert(has("known rack demand 210.0 kW"))
-assert(has("CryoPlant  [21 racks]   45.0 / 45.0 / 55.0"))
+assert(has("Cryo Plant  [21 racks]   45.0 / 45.0 / 55.0"))
 assert(has("Effective capacity 60.0 kW"))
-assert(has("Water flow not exposed  |  pressure 1.0"))
-assert(has("BufferTank1  [5 racks]") and has("BufferTank2  [8 racks]") and has("BufferTank3  [8 racks]"))
-assert(has("DrainCollector")>has("\nDrain") and has("Sewer (outlet)"))
-assert(has("Rack1.1 -> DrainCollector") and has("DrainCollector -> DrainRepeater  ports 21/24"))
-assert(has("DrainRepeater -> Sewer") and has("DrainSpare -> not exposed"))
+assert(has("Water pressure 1.0"))
+assert(has("Buffer Tank1  [5 racks]") and has("Buffer Tank2  [8 racks]") and has("Buffer Tank3  [8 racks]"))
+assert(has("Drain Collector")>has("\nDrain") and has("Sewer (outlet)"))
+assert(has("Rack1.1 -> Drain Collector") and has("Drain Collector -> Drain Repeater  ports 21/24"))
+assert(has("Drain Repeater -> Sewer") and has("Drain Spare -> not exposed"))
 assert(not has("FIRST FAULT"))
 tanks[2].bWorking=false
 racks[6].Runtime.CoolingSupplyKW=3
 scan()
-assert(has("BufferTank2  [8 racks]  FIRST FAULT  OFFLINE"))
-assert(has("Rack2.1  SHORT 7.0 kW  |  affected via BufferTank2"))
-assert(select(2,report:gsub("affected via BufferTank2",""))==8)
+assert(has("Buffer Tank2  [8 racks]  FIRST FAULT  Not working"))
+assert(has("Rack2.1  Short 7.0 kW  |  affected via Buffer Tank2"))
+assert(select(2,report:gsub("affected via Buffer Tank2",""))==8)
 tanks[2].bWorking=true
 racks[6].Runtime.CoolingSupplyKW=10
 scan()
@@ -104,3 +104,74 @@ tanks[2].bWorking=false
 local second=update()
 assert(n==searches and first.summary~=second.summary)
 print("Cooling refresh: no repeat global searches, live fault still detected.")
+
+assert(#first.supply==3 and #first.drain>2)
+local function details(view)
+  local lines={}
+  for _,row in ipairs(view.supply[3].details) do
+    lines[#lines+1]=table.concat(row.cells," ")
+  end
+  return table.concat(lines,"\n")
+end
+local text=details(first)
+assert(select(2,text:gsub("Cryo Plant",""))==1)
+assert(text:find("Buffer Tank1.-5 racks") and text:find("Buffer Tank2.-8 racks") and text:find("Buffer Tank3.-8 racks"))
+assert(select(2,details(second):gsub("via Buffer Tank2",""))==8)
+tanks[2].bWorking=true
+assert(not details(update()):find("via Buffer Tank2"))
+local events={}
+DCT.on=function(name,fn) events[name]=fn end
+local devices={}
+DCT.find_all=function(kind)
+  searches=searches+1
+  if kind=="DCTUtilityActor" then return devices end
+  if kind=="DCTServerRack" then return racks end
+  return {}
+end
+racks={}
+dofile("CduCheck/main.lua")
+local empty=update()
+assert(#empty.drain==0 and empty.supply[1].cells[1]:find("No cooling"))
+local air=actor("DCTCracUnit",1)
+local duct=actor("DCTCoolantManifold",1,air)
+local rack=actor("Starter")
+rack.CoolingSource=duct
+rack.Runtime={CoolingDemandKW=0,CoolingSupplyKW=0}
+racks={rack}
+devices={air,duct,main,sewer}
+events.map_loaded()
+local early=update()
+assert(#early.drain==0 and #early.supply==3 and early.supply[3].cells[1]:find("Air"))
+assert(early.supply[3].cells[3]=="0.0" and not details(early):find("Tank"))
+local air2=actor("DCTCracUnit2",1)
+local rack2=actor("Other")
+rack2.CoolingSource=air2
+racks={rack,rack2}
+devices={air,duct,air2}
+events.map_loaded()
+assert(#update().supply==4)
+local combiner=actor("DCTCoolantCombiner",1)
+local inlet=actor("DCTCombinerInlet",1,air2)
+local spare=actor("DCTCombinerInlet2",1)
+combiner.Inlets={inlet,spare,GetArrayNum=function() return 2 end}
+combiner.InputSource=air
+duct.InputSource=combiner
+local joined=update()
+assert(#joined.supply==3 and joined.supply[3].cells[2]=="2")
+assert(not details(joined):find("Inlet2"))
+rack2.CoolingSource=nil
+rack2.Runtime.CoolingRoot=air
+local split=update()
+assert(#split.supply==4 and split.supply[4].cells[5]=="Route unknown")
+rack2.CoolingSource=duct
+assert(#update().supply==3)
+air.bRequiresDrain=true
+assert(#update().drain>0 and details(update()):find("Drain required"))
+air.bRequiresDrain=false
+air.Condition=3;air.bWorking=false
+assert(not details(update()):find("Not working"))
+air.Condition=2
+assert(details(update()):find("Broken"))
+air.Condition=0;air.bWorking=true
+assert(not details(update()):find("Broken"))
+print("Empty, air, two lines, shared combiner, unused inlet, disconnected route, drain requirement and recovery passed.")
