@@ -1,5 +1,7 @@
 # Roadmap and acceptance checks
 
+**English** · [Deutsch](de/roadmap.md) · [Français](fr/roadmap.md) · [Español](es/roadmap.md)
+
 These checks are required for release sign-off. Fixtures cover some of them, but they do not prove how the game behaves on a real save.
 
 1. **Starter through late game.** On a disposable empty or air-only save, check that Cooling opens promptly and shows no phantom drain or water stage. On a water-cooled save, check shared feeds and independent lines against actual wiring. Verify the rack-to-mains view on each supported location and that switching maps clears the previous layout.

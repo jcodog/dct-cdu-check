@@ -1,5 +1,7 @@
 # Use CDU Check
 
+**English** · [Deutsch](de/player-guide.md) · [Français](fr/player-guide.md) · [Español](es/player-guide.md)
+
 1. Back up your save. Close the game and import the mod ZIP from [GitHub Releases](https://github.com/jcodog/dct-cdu-check/releases) in DCT Launcher. The manifest requires DCT ModKit 0.2.1 or newer. Avoid the generated source archives.
 2. Enable the mod, restart the game and open Tab > Company > Systems > Cooling. Select a supply line to see its stages and racks. Use Previous and Next for long routes.
 3. Use Ctrl+F4 for a fresh log report and optional fault notifications. A blank reading is unavailable. A measured zero is shown as 0.0.

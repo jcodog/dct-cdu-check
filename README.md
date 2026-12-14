@@ -1,5 +1,7 @@
 # CDU Check
 
+**English** · [Deutsch](docs/de/README.md) · [Français](docs/fr/README.md) · [Español](docs/es/README.md)
+
 CDU Check is a read-only cooling diagnostics mod for DataCenter Tycoon, by JCoNet LTD. The goal is to make every rack's cooling route understandable, from a starter air setup through a branched water plant. When something stops working, the Cooling page should tell you which racks are affected and the first stage it can prove is at fault.
 
 [Experimental releases](https://github.com/jcodog/dct-cdu-check/releases) | [What we're building](docs/design.md) | [Player guide and settings](docs/player-guide.md) | [Roadmap and acceptance checks](docs/roadmap.md) | [Maintainer guide](docs/releases.md)
