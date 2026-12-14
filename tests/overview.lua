@@ -1,9 +1,10 @@
 package.path="CduCheck/?.lua;"..package.path
 local racks,report,scan={},nil,nil
 local searches=0
+local timerState=coroutine.running()
 local function actor(name,kind,input)
   local a={RackName=name,Kind=kind,InputSource=input,Runtime={}}
-  function a:IsValid() return true end
+  function a:IsValid() assert(coroutine.running()==timerState); return true end
   function a:GetAddress() return name end
   function a:GetClass() return self end
   function a:GetFName() return self end
@@ -48,9 +49,9 @@ end
 DCT={
   config=function() return {show_tab_panel=false,max_fault_toasts=0} end,
   key=function(_,_,fn) scan=fn end,
-  game_state=function() return gs end,
+  game_state=function() assert(coroutine.running()==timerState); return gs end,
   find_all=function(c)
-    searches=searches+1
+    assert(coroutine.running()==timerState); searches=searches+1
     if c=="DCTServerRack" then return racks end
     if c=="DCTCableInputsComponent" then return components end
     if c=="DCTUtilityActor" then return {collector,repeater,isolated,sewer} end
@@ -87,16 +88,16 @@ package.loaded.company_panel={start=function(info) panel=info end}
 DCT.config=function() return {show_tab_panel=true} end
 dofile("CduCheck/main.lua")
 local function update()
-  local task=coroutine.create(panel.render)
-  local result
-  repeat
+  local task=panel.render
+  local ticks=0
+  while type(task)=="function" do
     local before=searches
-    local ok,value=coroutine.resume(task,coroutine.yield)
-    assert(ok,value)
+    task=task()
+    ticks=ticks+1
+    assert(ticks<200,"scan failed to complete")
     assert(searches-before<=1,"multiple global lookups in a frame")
-    result=value
-  until coroutine.status(task)=="dead"
-  return result
+  end
+  return task
 end
 local first=update()
 local n=searches
@@ -119,11 +120,12 @@ assert(text:find("Buffer Tank1.-5 racks") and text:find("Buffer Tank2.-8 racks")
 assert(select(2,details(second):gsub("via Buffer Tank2",""))==8)
 tanks[2].bWorking=true
 assert(not details(update()):find("via Buffer Tank2"))
-local events={}
+local events,spawn={},{}
+DCT.on_spawn=function(kind,fn) spawn[kind]=fn end
 DCT.on=function(name,fn) events[name]=fn end
 local devices={}
 DCT.find_all=function(kind)
-  searches=searches+1
+  assert(coroutine.running()==timerState); searches=searches+1
   if kind=="DCTUtilityActor" then return devices end
   if kind=="DCTServerRack" then return racks end
   return {}
@@ -175,3 +177,47 @@ assert(details(update()):find("Broken"))
 air.Condition=0;air.bWorking=true
 assert(not details(update()):find("Broken"))
 print("Empty, air, two lines, shared combiner, unused inlet, disconnected route, drain requirement and recovery passed.")
+
+-- A previous map can still have valid actors and be the first game state.
+local previous,current=actor("previous"),actor("current")
+local oldGame,game=actor("oldGame"),actor("newGame")
+game.Infrastructure=gs.Infrastructure
+function oldGame:GetWorld() return previous end
+function game:GetWorld() return current end
+local source=actor("DCTCracUnitLarge",1)
+function source:GetWorld() return current end
+local oldRack=actor("Old rack")
+function oldRack:GetWorld() return previous end
+local large={oldRack}
+for i=1,120 do
+  local r=actor("R"..i)
+  function r:GetWorld() return current end
+  r.Runtime={CoolingDemandKW=2,CoolingSupplyKW=2}
+  r.CoolingSource=source
+  large[#large+1]=r
+end
+DCT.game_state=function() return oldGame end
+DCT.find_all=function(kind)
+  assert(coroutine.running()==timerState)
+  searches=searches+1
+  if kind=="DCTGameState" then return {oldGame,game} end
+  if kind=="DCTServerRack" then return large end
+  return {}
+end
+events.map_loaded(current)
+local pending=panel.render()
+local generation=panel.generation()
+for i=1,8 do
+  spawn.DCTServerRack()
+  assert(generation==panel.generation())
+  pending=pending()
+end
+while type(pending)=="function" do pending=pending() end
+assert(pending.supply[3].cells[2]=="120" and pending.supply[3].cells[3]=="240.0")
+assert(not details(pending):find("Old rack"))
+events.game_ready(game)
+local largeView=update()
+assert(largeView.summary==pending.summary)
+large[2].IsValid=function() return false end
+assert(update().supply[3].cells[2]=="119")
+print("Save isolation, 120-rack scan, burst spawns and destroyed cached rack passed.")

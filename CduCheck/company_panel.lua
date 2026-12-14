@@ -133,8 +133,7 @@ local function mount(menu,f,options,heading)
         holder:SetWidthOverride(type(width)=="number" and width>0 and width or 20)
         local slot=holder:SetContent(icon)
         if valid(slot) then slot:SetHorizontalAlignment(2); slot:SetVerticalAlignment(2) end
-        local padding=valid(box) and valid(box.Slot) and get(function() return box.Slot.Padding end)
-        line:AddChildToHorizontalBox(holder):SetPadding(padding or {Left=0,Right=10,Top=0,Bottom=0})
+        line:AddChildToHorizontalBox(holder):SetPadding({Left=0,Right=10,Top=0,Bottom=0})
         tab.widget:SetContent(line)
         line:AddChildToHorizontalBox(tab.caption):SetVerticalAlignment(2)
         tab.widget:SetPadding({Left=15,Top=10,Right=6,Bottom=10})
@@ -301,6 +300,9 @@ local function header(s)
         s.opacity=valid(item.SelectedBar) and get(function() return item.SelectedBar:GetRenderOpacity() end) or 1
       end
       item.Button:SetSelected(false)
+      -- Stock rail text and glyphs retain their own selected colour.
+      if valid(item.LabelText) then tint(item.LabelText,muted) end
+      if valid(item.IconGlyph) then tint(item.IconGlyph,muted) end
       if valid(item.SelectedBar) then item.SelectedBar:SetRenderOpacity(0) end
     end
   end
@@ -320,7 +322,11 @@ local function close(s)
     if valid(part.widget) then part.widget:SetVisibility(part.visibility) end
   end
   if valid(s.selected) then
-    if valid(s.selected.Button) and not moved then s.selected.Button:SetSelected(true) end
+    if valid(s.selected.Button) and not moved then
+      s.selected.Button:SetSelected(true)
+      if valid(s.selected.LabelText) then tint(s.selected.LabelText,gold) end
+      if valid(s.selected.IconGlyph) then tint(s.selected.IconGlyph,gold) end
+    end
     if valid(s.selected.SelectedBar) then s.selected.SelectedBar:SetRenderOpacity(s.opacity) end
   end
   for _,tab in ipairs(s.tabs) do tab.state=nil end
@@ -365,7 +371,7 @@ local function display(s,number)
   local extra=at and data[at].details or {}
   s.total=math.max(1,math.ceil((#data+#extra-head)/PAGE_SIZE))
   s.number=math.max(1,math.min(number,s.total))
-  local label=view and (s.total>1 and ("Page %d of %d"):format(s.number,s.total) or "") or "Loading..."
+  local label=s.failure or view and (s.total>1 and ("Page %d of %d"):format(s.number,s.total) or "") or "Loading..."
   if s.label~=label and valid(s.position) then s.position:SetText(FText(label)); s.label=label end
   local visibility=s.total>1 and 0 or 1
   if visibility~=s.nav and valid(s.prev.widget) and valid(s.nextPage.widget) then
@@ -409,6 +415,7 @@ local function selectTab(s,index)
   header(s)
   for i,tab in ipairs(s.tabs) do paint(tab,i==index) end
   if panel.scroll then
+    if panel.failure then panel.failure=nil; panel.elapsed=panel.option.refresh end
     if not panel.view or not panel.completed or os.time()-panel.completed>=panel.option.refresh/1000 then
       panel.elapsed=panel.option.refresh
     end
@@ -429,7 +436,7 @@ function M.start(option)
   local s,wait,hud=nil,0,nil
   local warned={}
   local function warn(err)
-    local msg=tostring(err)
+    local msg=tostring(err):gsub("0x%x+","<address>")
     if not warned[msg] then warned[msg]=true; DCT.warn("Company Systems: %s",msg) end
   end
   local function localMenu()
@@ -463,6 +470,12 @@ function M.start(option)
         display(panel,panel.number)
         return
       end
+    end
+    if panel.first.widget:IsHovered() and panel.failure then
+      panel.failure=nil
+      panel.elapsed=panel.option.refresh
+      display(panel,panel.number)
+      return
     end
     if panel.first.widget:IsHovered() or (panel.showSecond and panel.second.widget:IsHovered()) then
       if panel.second.widget:IsHovered() and panel.option.action then
@@ -512,25 +525,33 @@ function M.start(option)
     local generation=panel.option.generation
     if generation and generation()~=panel.generation then
       panel.generation=generation()
-      panel.task,panel.view,panel.elapsed=nil,nil,panel.option.refresh
+      panel.task,panel.view,panel.failure,panel.elapsed=nil,nil,nil,panel.option.refresh
       display(panel,1)
     end
     paint(panel.first,panel.section=="supply")
     if panel.showSecond then paint(panel.second,panel.section=="drain") end
     if panel.total>1 then paint(panel.prev,false); paint(panel.nextPage,false) end
     panel.elapsed=panel.elapsed+25
-    if not panel.task and not panel.pending and panel.elapsed>=panel.option.refresh then
-      panel.elapsed=0
-      panel.task=coroutine.create(panel.option.render)
+    if not panel.task and not panel.failure and not panel.pending and panel.elapsed>=panel.option.refresh then
+      panel.task=panel.option.render
     end
     if panel.task then
-      local ok,result=coroutine.resume(panel.task,coroutine.yield)
-      if not ok then panel.task=nil; panel.elapsed=0; error(result) end
-      if coroutine.status(panel.task)=="dead" then
+      -- Invoke on the registered ModKit timer state. A function result is
+      -- the next tick's work, a table is a complete page snapshot.
+      local ok,result=pcall(panel.task)
+      if ok and type(result)=="function" then
+        panel.task=result
+      else
         panel.task=nil
         panel.elapsed=0
-        panel.completed=os.time()
-        panel.view=result
+        if ok and type(result)=="table" and type(result.supply)=="table" then
+          panel.completed=os.time()
+          panel.view=result
+        else
+          panel.failure=(panel.view and "Refresh failed. " or "Load failed. ")..
+            "Select "..panel.option.first.." to retry."
+          warn(ok and "Missing page data" or result)
+        end
         display(panel,panel.number)
       end
     end

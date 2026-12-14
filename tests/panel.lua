@@ -93,19 +93,27 @@ root.Pages:add(build)
 root.Pages.active=build
 local module=dofile(arg[1].."/company_panel.lua")
 local actions=0
+local timerState=coroutine.running()
+local function engineRead()
+  assert(coroutine.running()==timerState,"UE4SS rejected unregistered Lua state")
+end
 local function startAI()
   module.start({order=2,title="AI Token Diagnostics",glyph=0xE322,subtitle="Credits",first="Diagnostics",second="Trace",refresh=1500,
     action=function() actions=actions+1 end,
-    render=function() return {supply={{cells={"Company production"}}}} end})
+    render=function() engineRead(); return {supply={{cells={"Company production"}}}} end})
 end
 local function startCooling()
   module.start({order=1,title="Cooling",subtitle="Lines",glyph=0xEB3B,first="Cooling",second="Drainage",refresh=1200,render=function()
+    engineRead()
     renders=renders+1
     local supply={}
     for i=1,100 do supply[i]={cells={"Rack "..i,tostring(renders),"10","not exposed",""}} end
     supply[1].key="s1"
     supply[1].details={{cells={"Branch 1"}}}
-    return {supply=supply,index={s1=1},drain={{cells={"Sewer"}}}}
+    return function()
+      engineRead()
+      return {supply=supply,index={s1=1},drain={{cells={"Sewer"}}}}
+    end
   end})
 end
 if arg[1]=="PlatformProbe" then startAI(); startCooling() else startCooling(); startAI() end
@@ -126,7 +134,12 @@ local plain=icon.tint
 tab.hovered=true;tick(5)
 assert(icon.tint~=plain and icon.tint==tab.content.children[2].tint)
 tab.hovered=false
-module.start({order=0,title="Late",refresh=1200,first="Late",second="Late",render=function() error("wrong page") end})
+local attempts=0
+module.start({order=0,title="Late",refresh=1200,first="Late",second="Late",render=function()
+  attempts=attempts+1
+  if attempts<3 then error("Unregistered state 0x"..attempts) end
+  return {supply={{cells={"Recovered"}}}}
+end})
 assert(page and mounts==1 and #root.children==0 and root.Pages.active==build)
 local function firstCell() return root.Pages.active.children[2].children[1].content.active.children[1].text end
 press(tab)
@@ -195,5 +208,10 @@ DCT.warn=function(fmt,msg) errors[#errors+1]=msg end
 local late=root.Rail.ItemBox.children[1].children[2].content
 press(late)
 tick(120)
-assert(#errors==1,"duplicate panel errors")
+local retry=root.Pages.active.children[1].children
+assert(attempts==1 and retry[3].text:find("Load failed"),"failed scan must not loop")
+press(retry[1])
+assert(attempts==2 and #errors==1,"changing addresses must not spam the log")
+press(retry[1])
+assert(firstCell()=="Recovered" and retry[3].text=="","manual retry must clear failure")
 print("Separate pages, stock glyph slots, late registration, expansion, 12 reopen cycles, one timer and hidden idle passed.")

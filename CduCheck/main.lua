@@ -58,35 +58,40 @@ if DCT.on then
     resetInventory()
   end)
 end
+local kinds={"DCTCableInputsComponent","DCTServerRack","DCTCoolantDistributionUnit",
+  "DCTUtilityActor","DCTBuildingPipe","DCTWaterMain","DCTSewer"}
 if DCT.on_spawn then
-  for _,kind in ipairs({"DCTServerRack","DCTUtilityActor","DCTCableInputsComponent","DCTCoolantDistributionUnit","DCTBuildingPipe","DCTWaterMain","DCTSewer"}) do
-    DCT.on_spawn(kind,resetInventory)
+  for _,kind in ipairs(kinds) do
+    -- A burst of construction must not restart the current scan every tick.
+    DCT.on_spawn(kind,function() inventory.dirty=true end)
   end
 end
-local function snapshot(pause)
-  -- Ctrl+F4 always performs a fresh scan. The page amortizes global object
-  -- discovery and reads current telemetry and cable links on every refresh.
-  local cache=pause and inventory or {}
-  local function actors(kind)
-    local entry=cache[kind]
-    if not pause or not entry or os.time()-entry.at>=15 then
-      if pause then pause() end
-      entry={at=os.time(),list=DCT.find_all(kind)}
-      cache[kind]=entry
-    end
-    return entry.list
-  end
-  local work=0
-  local function batch()
-    work=work+1
-    if pause and work>=6 then work=0; pause() end
+local routes=require("routes")
+local function snapshot(panel)
+  local cache=panel and inventory or {}
+  if cache.dirty then
+    for _,kind in ipairs(kinds) do cache[kind]=nil end
+    cache.dirty,cache.classes=nil,nil
   end
   local nodes,alerts={},{}
   local gs=valid(ready) and ready or cache.state
   if not valid(gs) then gs=DCT.game_state(); cache.state=gs end
-  if not valid(gs) then return nodes,{},alerts,{} end
+  local function unavailable()
+    if panel then return {supply={{style="detail",cells={"Waiting for the current save."}}}} end
+    return nodes,{},alerts
+  end
+  if not valid(gs) then return unavailable() end
   local world=id(try(function() return gs:GetWorld() end))
-  if worldKey and worldKey~=world then return nodes,{},alerts,{} end
+  if worldKey and worldKey~=world then
+    cache.state=nil
+    for _,candidate in ipairs(DCT.find_all("DCTGameState")) do
+      if valid(candidate) and id(try(function() return candidate:GetWorld() end))==worldKey then
+        gs,cache.state,world=candidate,candidate,worldKey
+        break
+      end
+    end
+    if not cache.state then return unavailable() end
+  end
   local function here(o) return valid(o) and (not world or id(try(function() return o:GetWorld() end))==world) end
   local infra=get(gs,"Infrastructure")
   local list={}
@@ -111,23 +116,16 @@ local function snapshot(pause)
   end
   -- Live water and drain links are stored on the consumer component.
   -- The similarly named save fields are not present on every live actor.
-  local entries=actors("DCTCableInputsComponent")
-  local inputs=cache.inputs
-  if cache.entries~=entries then
-    inputs={}
-    for _,component in ipairs(entries) do
-      batch()
-      local owner=valid(component) and try(function() return component:GetOwner() end)
-      if not valid(owner) and valid(component) then owner=try(function() return component:GetOuter() end) end
-      local key=id(owner)
-      if key then
-        inputs[key]=inputs[key] or {}
-        inputs[key][#inputs[key]+1]=component
-      end
+  local inputs={}
+  local function indexComponent(component)
+    local owner=valid(component) and try(function() return component:GetOwner() end)
+    if not valid(owner) and valid(component) then owner=try(function() return component:GetOuter() end) end
+    local key=id(owner)
+    if key then
+      inputs[key]=inputs[key] or {}
+      inputs[key][#inputs[key]+1]=component
     end
-    cache.entries,cache.inputs=entries,inputs
   end
-  -- Queue upstream actors instead of keeping live Unreal structs across yields.
   local queue,queued,inletOwner={},{},{}
   local function add(o,rack,drainOnly)
     local key=id(o)
@@ -252,54 +250,110 @@ local function snapshot(pause)
     end
     return key
   end
-  for _,o in ipairs(actors("DCTServerRack")) do batch(); add(o,true) end
-  for _,o in ipairs(actors("DCTCoolantDistributionUnit")) do batch(); add(o,false) end
-  -- Keep the supply side visible when a broken link separates it from all racks.
-  for _,className in ipairs({"DCTUtilityActor","DCTBuildingPipe","DCTWaterMain","DCTSewer"}) do
-    for _,o in ipairs(actors(className)) do
-      batch()
-      local kind=valid(o) and get(o,"Kind")
-      if kind==1 or kind==3 or kind==4 then add(o,false,kind==4) end
+  -- UE4SS only recognizes the Lua state running the ModKit callback.
+  -- Each continuation runs there, including FindAllOf and every UObject read.
+  local classIndex,cursor=1,1
+  local listForClass
+  local function collect()
+    local kind=kinds[classIndex]
+    if not listForClass then
+      local entry=cache[kind]
+      if not entry or os.time()-entry.at>=15 then
+        entry={at=os.time(),list=DCT.find_all(kind)}
+        cache[kind]=entry
+      end
+      listForClass=entry.list
+      if classIndex==1 and cache.entries==listForClass then
+        inputs=cache.inputs
+        cursor=#listForClass+1
+      end
+    end
+    for i=cursor,math.min(cursor+5,#listForClass) do
+      local o=listForClass[i]
+      if classIndex==1 then indexComponent(o)
+      elseif classIndex==2 then add(o,true)
+      elseif classIndex==3 then add(o,false)
+      else
+        local utility=valid(o) and get(o,"Kind")
+        if utility==1 or utility==3 or utility==4 then add(o,false,utility==4) end
+      end
+    end
+    cursor=cursor+6
+    if cursor>#listForClass then
+      if classIndex==1 then cache.entries,cache.inputs=listForClass,inputs end
+      classIndex,cursor,listForClass=classIndex+1,1,nil
     end
   end
-  local i=1
-  while i<=#queue do
-    if pause and i%2==1 then pause() end
-    local item=queue[i]
-    readActor(item.actor,item.rack,item.drain)
-    i=i+1
-  end
-  for j,entry in ipairs(queue) do
-    if pause and j%16==1 then pause() end
-    if not valid(entry.actor) then nodes[entry.id]=nil end
-  end
-  for key,n in pairs(nodes) do
-    local owner=nodes[n.combiner or inletOwner[key]]
-    if owner and (#n.up>0 or #n.drain>0) then
-      local edges=n.drainOnly and owner.drain or owner.up
-      local exists=false
-      for _,v in ipairs(edges) do if v==key then exists=true end end
-      if not exists then table.insert(edges,key) end
+  local function finish()
+    for key,n in pairs(nodes) do
+      local owner=nodes[n.combiner or inletOwner[key]]
+      if owner and (#n.up>0 or #n.drain>0) then
+        local edges=n.drainOnly and owner.drain or owner.up
+        local exists=false
+        for _,v in ipairs(edges) do if v==key then exists=true end end
+        if not exists then table.insert(edges,key) end
+      end
     end
-  end
-  -- A disconnected actor may have disappeared between scan slices.
-  for _,node in pairs(nodes) do
-    for _,links in ipairs({node.up,node.drain}) do
-      for j=#links,1,-1 do if not nodes[links[j]] then table.remove(links,j) end end
+    -- A disconnected actor may have disappeared between scan slices.
+    for _,node in pairs(nodes) do
+      for _,links in ipairs({node.up,node.drain}) do
+        for j=#links,1,-1 do if not nodes[links[j]] then table.remove(links,j) end end
+      end
     end
+    if not panel then return nodes,graph.build(nodes,cache),alerts end
+    -- Only plain Lua route calculations can yield. No game calls here.
+    local compute=coroutine.create(function()
+      local units=0
+      local function step()
+        units=units+1
+        if units>=96 then units=0; coroutine.yield() end
+      end
+      local rows,groups=graph.build(nodes,cache,step)
+      return routes(nodes,rows,alerts,groups,step)
+    end)
+    local function advance()
+      local ok,result=coroutine.resume(compute)
+      if not ok then error(result) end
+      if coroutine.status(compute)=="dead" then return result end
+      return advance
+    end
+    return advance
   end
-  if pause then pause() end
-  local units=0
-  local function step()
-    units=units+1
-    if pause and units>=96 then units=0; pause() end
+  local nextActor,check=1,1
+  local function scan()
+    if panel and (inventory~=cache or not valid(gs)) then return unavailable() end
+    if classIndex<=#kinds then
+      collect()
+    elseif nextActor<=#queue then
+      -- Use spare time on large builds, but never process more than six
+      -- devices or start another device after a millisecond of reads.
+      local started=os.clock()
+      for i=nextActor,math.min(nextActor+5,#queue) do
+        local item=queue[i]
+        readActor(item.actor,item.rack,item.drain)
+        nextActor=i+1
+        if os.clock()-started>=0.001 then break end
+      end
+    elseif check<=#queue then
+      for i=check,math.min(check+15,#queue) do
+        local entry=queue[i]
+        if not valid(entry.actor) then nodes[entry.id]=nil end
+      end
+      check=check+16
+    else
+      return finish()
+    end
+    return scan
   end
-  local rows,groups=graph.build(nodes,cache,step)
-  return nodes,rows,alerts,groups,step
+  if panel then return scan end
+  -- Explicit Ctrl+F4 uses the same reader with a fresh inventory.
+  while true do
+    local result,rows,issues=scan()
+    if result~=scan then return result,rows,issues end
+  end
 end
 
 local lines=require("overview")
-local routes=require("routes")
 local fault=require("fault")
 
 DCT.key("F4",{"CONTROL"},function()
@@ -324,9 +378,6 @@ if cfg.show_tab_panel ~= false then
     order=1,title="Cooling",first="Cooling",second="Drainage",headers=2,refresh=panel_refresh_ms,
     subtitle="Supply lines and rack cooling",glyph=0xEB3B,
     generation=function() return inventory end,
-    render=function(pause)
-      local nodes,rows,alerts,groups,step=snapshot(pause)
-      return routes(nodes,rows,alerts,groups,step)
-    end,
+    render=function() return snapshot(true) end,
   })
 end

@@ -1,3 +1,5 @@
-Cooling groups connected supply lines and shows rack demand, delivered cooling and measured faults.
+Cooling now reads game data from the ModKit timer to address the repeating Loading message.
 
-Draft for testing. Expand a line to inspect branches and affected racks. Drainage appears only for relevant equipment. The page reuses unchanged connections and spreads reads and row creation across updates. Live performance and multiplayer checks are pending.
+Install both updated mods if you use AI Token Diagnostics. They share the Company sidebar. Cooling still reads equipment in batches. If a read fails, select Cooling in the page toolbar to retry.
+
+Experimental build for in-game testing. Performance and multiplayer verification are pending.
