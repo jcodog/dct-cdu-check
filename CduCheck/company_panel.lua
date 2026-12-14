@@ -180,7 +180,7 @@ local function mount(menu,f,options,heading)
     local function update(index,row)
       local old=rows[index]
       if not row then
-        if old and old.shown and valid(old.widget) then old.widget:SetVisibility(1); old.shown=false; old.key=nil end
+        if old and old.shown and valid(old.widget) then old.widget:SetVisibility(1); old.shown=false; old.key=nil; old.action=nil end
         return
       end
       if not old then
@@ -190,6 +190,7 @@ local function mount(menu,f,options,heading)
         rows[index]=old
       end
       assert(valid(old.widget) and valid(old.switcher),"Expired row")
+      old.action=row.onClick
       if not old.shown or old.key~=row.key then
         old.widget:SetVisibility(row.key and 0 or 4)
         old.key,old.shown=row.key,true
@@ -204,7 +205,7 @@ local function mount(menu,f,options,heading)
         old.layouts[count]=layout
         old.switcher:AddChild(layout.line)
         for j=1,count do
-          local cell=text("",13,ink,false)
+          local cell=text("",14,ink,false)
           layout.cells[j]=cell
           cell:SetAutoWrapText(true)
           local slot=layout.line:AddChildToHorizontalBox(cell)
@@ -224,7 +225,7 @@ local function mount(menu,f,options,heading)
         layout.depth=depth
       end
       if old.kind~=kind or not old.styled then
-        old.widget:SetBrushColor(kind=="heading" and active or kind=="stage" and surface or navy)
+        old.widget:SetBrushColor(kind=="heading" and active or (kind=="stage" or kind=="control") and surface or navy)
         old.widget:SetPadding(pad(14,kind=="detail" and 3 or 8))
         old.kind,old.styled=kind,true
       end
@@ -233,7 +234,7 @@ local function mount(menu,f,options,heading)
           (kind=="rack" or kind=="detail" or kind=="heading") and muted or ink
         for j,cell in ipairs(layout.cells) do
           assert(valid(cell),"Expired text")
-          tint(cell,kind=="fault" and j~=5 and #layout.cells>1 and ink or fg)
+          tint(cell,kind=="control" and j==5 and blue or kind=="fault" and j~=5 and #layout.cells>1 and ink or fg)
         end
         layout.kind,layout.styled=kind,true
       end
@@ -266,7 +267,7 @@ local function mount(menu,f,options,heading)
     for _,panel in ipairs(panels) do panel.page:RemoveFromParent() end
     error(err)
   end
-  return {makePage=makePage,stock=stock,menu=menu,rail=f.Rail,header=valid(heading) and heading or menu.Header,pages=f.Pages,sidebar=sidebar,tabs=tabs,panels=panels}
+  return {stands={TitleText=new("TextBlock"),SubtitleText=new("TextBlock")},makePage=makePage,stock=stock,menu=menu,rail=f.Rail,header=valid(heading) and heading or menu.Header,pages=f.Pages,sidebar=sidebar,tabs=tabs,panels=panels}
 end
 
 local function paint(control,selected)
@@ -314,7 +315,10 @@ local function close(s)
   local moved=valid(s.pages) and not same(s.pages:GetActiveWidget(),s.current.page)
   if not moved and valid(s.pages) and valid(s.previous) then s.pages:SetActiveWidget(s.previous) end
   for _,part in ipairs(s.texts) do
-    if valid(part.widget) and part.widget:GetText():ToString()==(s.current.option[part.key] or "") then
+    if valid(part.widget) and valid(s.header) and same(s.header[part.field],part.stand) then
+      s.header[part.field]=part.widget
+      part.widget:SetText(part.stand:GetText())
+    elseif valid(part.widget) and part.widget:GetText():ToString()==(s.current.option[part.key] or "") then
       part.widget:SetText(FText(part.old))
     end
   end
@@ -343,7 +347,22 @@ local function open(s)
         local visible=valid(titleBox) and get(function() return titleBox:GetContent() end)
         if valid(visible) and get(function() return visible:GetText() end) then w=visible end
       end
-      if valid(w) then table.insert(s.texts,{widget=w,key=key,old=w:GetText():ToString()}) end
+      if valid(w) then
+        -- Stock refreshes keep writing the last native page title. Give those
+        -- writes a separate target and restore its latest value on exit.
+        local part={widget=w,key=key,field=field,old=w:GetText():ToString()}
+        table.insert(s.texts,part)
+        local stand=s.stands[field]
+        if not valid(stand) then
+          stand=StaticConstructObject(StaticFindObject("/Script/UMG.TextBlock"),s.menu.WidgetTree)
+          s.stands[field]=stand
+        end
+        if valid(stand) and same(w,s.header[field]) then
+          stand:SetText(w:GetText())
+          part.stand=stand
+          pcall(function() s.header[field]=stand end)
+        end
+      end
     end
     for _,field in ipairs({"ActionStack","TileBox"}) do
       local w=s.header[field]
@@ -392,7 +411,7 @@ local function paintRows(s)
     if work.at and index>work.at then
       row=work.extra[index-work.at] or work.data[index-#work.extra]
     end
-    if row and row.key then
+    if row and row.key and not row.onClick then
       local cells={index==work.at and "-   " or "+   "}
       cells[1]=cells[1]..row.cells[1]
       for j=2,#row.cells do cells[j]=row.cells[j] end
@@ -466,6 +485,11 @@ function M.start(option)
     if not valid(panel.page) or not valid(panel.scroll) or not valid(panel.first.widget) or not valid(panel.second.widget) then return end
     for _,entry in ipairs(panel.rows) do
       if entry.key and valid(entry.widget) and entry.widget:IsHovered() then
+        if entry.action then
+          entry.action()
+          panel.task,panel.pending,panel.elapsed=nil,nil,panel.option.refresh
+          return
+        end
         panel.expanded=entry.key~=panel.expanded and entry.key or nil
         display(panel,panel.number)
         return
@@ -521,7 +545,7 @@ function M.start(option)
       return
     end
     if not valid(panel.page) or not valid(panel.scroll) or not valid(s.rail) then reset(); return end
-    if panel.elapsed%250==0 then header(s) end
+
     local generation=panel.option.generation
     if generation and generation()~=panel.generation then
       panel.generation=generation()

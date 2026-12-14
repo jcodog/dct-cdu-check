@@ -4,7 +4,7 @@ function methods:IsValid() return true end
 function methods:IsA(c) return self.kind == c.kind end
 function methods:IsHovered() return self.hovered == true end
 function methods:SetVisibility(v) self.visibility=v end
-function methods:SetText(v) self.text=v end
+function methods:SetText(v) self.text=type(v)=="table" and v:ToString() or v end
 function methods:SetContent(v) self.content=v; return self end
 function methods:GetParent() return self.parent end
 function methods:SetSelected(v) self.selected=v end
@@ -142,10 +142,14 @@ module.start({order=0,title="Late",refresh=1200,first="Late",second="Late",rende
 end})
 assert(page and mounts==1 and #root.children==0 and root.Pages.active==build)
 local function firstCell() return root.Pages.active.children[2].children[1].content.active.children[1].text end
+local title,subtitle=root.Header.TitleText,root.Header.SubtitleText
 press(tab)
-assert(root.Pages.active==page and renders==1 and root.Header.TitleText.text=="Cooling")
+assert(root.Header.TitleText~=title and root.Header.SubtitleText~=subtitle)
+root.Header.TitleText:SetText("Build")
+root.Header.SubtitleText:SetText("Build subtitle")
+assert(root.Pages.active==page and renders==1 and title.text=="Cooling")
 assert(stock.Button.selected==false and stock.SelectedBar.opacity==0)
-assert(root.Header.SubtitleText.text=="Lines" and icon.tint.G==.56)
+assert(subtitle.text=="Lines" and icon.tint.G==.56)
 assert(#page.children[2].children<=5)
 tick(16)
 assert(#page.children[2].children==14)
@@ -172,7 +176,7 @@ press(ai); tick(2)
 local aiToolbar=aiPage.children[1].children
 assert(aiToolbar[1].content.text=="Diagnostics")
 assert(root.Pages.active==aiPage and firstCell()=="Company production")
-assert(root.Header.TitleText.text=="AI Token Diagnostics" and chip.tint.G==.56 and icon.tint.G~=.56)
+assert(title.text=="AI Token Diagnostics" and chip.tint.G==.56 and icon.tint.G~=.56)
 press(aiToolbar[2]); assert(actions==1)
 press(tab)
 assert(root.Pages.active==page and firstCell()=="Sewer","restore the independent drainage view")
@@ -180,6 +184,7 @@ press(toolbar[1]); press(toolbar[5])
 press(ai); press(tab)
 assert(firstCell()=="Rack 15","restore the independent cooling page number")
 press(root.Rail)
+assert(root.Header.TitleText==title and root.Header.SubtitleText==subtitle)
 assert(root.Pages.active==build and root.Header.TitleText.text=="Build")
 assert(root.Header.ActionStack.visibility==0)
 assert(root.Header.SubtitleText.text=="Build subtitle" and stock.Button.selected and stock.SelectedBar.opacity==1)

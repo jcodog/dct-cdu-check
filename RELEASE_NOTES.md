@@ -1,5 +1,5 @@
-Cooling now reads game data from the ModKit timer to address the repeating Loading message.
+Cooling keeps its own Company title while stock pages refresh in the background.
 
-Install both updated mods if you use AI Token Diagnostics. They share the Company sidebar. Cooling still reads equipment in batches. If a read fails, select Cooling in the page toolbar to retry.
+Experimental test build. Install AI Platform Control 0.2.1 if using both mods so either sidebar owner can restore the stock title and handle controls.
 
-Experimental build for in-game testing. Performance and multiplayer verification are pending.
+In-game performance, host and guest behaviour and review of this revision are pending.
