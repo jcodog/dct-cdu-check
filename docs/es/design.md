@@ -1,6 +1,6 @@
 # Qué debe hacer CDU Check
 
-[English](../design.md) · [Deutsch](../de/design.md) · [Français](../fr/design.md) · **Español**
+[English](../design.md) · [Deutsch](../de/design.md) · [Français](../fr/design.md) · **Español** · [Svenska](../sv/design.md) · [Suomi](../fi/design.md) · [Deutsch (Schweiz)](../de-CH/design.md) · [Afrikaans](../af/design.md)
 
 CDU Check debe responder tres preguntas sin obligarte a seguir cada manguera a mano: qué racks comparten suministro, cuánta refrigeración necesitan y reciben, y dónde aparece el primer déficit. Debe funcionar en una sala inicial vacía, un circuito de aire pequeño y una instalación grande con equipos de agua compartidos.
 

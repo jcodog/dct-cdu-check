@@ -1,6 +1,6 @@
 # Feuille de route et vérifications
 
-[English](../roadmap.md) · [Deutsch](../de/roadmap.md) · **Français** · [Español](../es/roadmap.md)
+[English](../roadmap.md) · [Deutsch](../de/roadmap.md) · **Français** · [Español](../es/roadmap.md) · [Svenska](../sv/roadmap.md) · [Suomi](../fi/roadmap.md) · [Deutsch (Schweiz)](../de-CH/roadmap.md) · [Afrikaans](../af/roadmap.md)
 
 Ces vérifications sont requises avant approbation. Les jeux de test en couvrent certaines, mais ne prouvent pas le comportement sur une vraie sauvegarde.
 

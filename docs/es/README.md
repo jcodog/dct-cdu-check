@@ -1,6 +1,6 @@
 # CDU Check
 
-[English](../../README.md) · [Deutsch](../de/README.md) · [Français](../fr/README.md) · **Español**
+[English](../../README.md) · [Deutsch](../de/README.md) · [Français](../fr/README.md) · **Español** · [Svenska](../sv/README.md) · [Suomi](../fi/README.md) · [Deutsch (Schweiz)](../de-CH/README.md) · [Afrikaans](../af/README.md)
 
 CDU Check es un mod de diagnóstico de refrigeración de solo lectura para DataCenter Tycoon, creado por JCoNet LTD. Su objetivo es que se pueda seguir el circuito de cada rack, desde una instalación inicial por aire hasta una planta de agua con varias ramas. Si algo deja de funcionar, la página Cooling debe indicar qué racks están afectados y en qué etapa se puede confirmar el primer fallo.
 

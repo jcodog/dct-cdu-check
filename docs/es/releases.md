@@ -1,6 +1,6 @@
 # Mantener y empaquetar CDU Check
 
-[English](../releases.md) · [Deutsch](../de/releases.md) · [Français](../fr/releases.md) · **Español**
+[English](../releases.md) · [Deutsch](../de/releases.md) · [Français](../fr/releases.md) · **Español** · [Svenska](../sv/releases.md) · [Suomi](../fi/releases.md) · [Deutsch (Schweiz)](../de-CH/releases.md) · [Afrikaans](../af/releases.md)
 
 Desde la raíz del repositorio, ejecuta `(cd CduCheck && lua ../tests/systems.lua)` para probar las líneas de suministro. Usa también los datos de prueba del panel, la vista general y los ajustes según los cambios. Crea un ZIP local con `python tools/pack.py --test-release-mode`. El empaquetador desactiva el modo de pruebas de desarrollo en el ZIP sin modificar el código fuente.
 

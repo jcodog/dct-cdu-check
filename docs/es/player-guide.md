@@ -1,6 +1,6 @@
 # Usar CDU Check
 
-[English](../player-guide.md) · [Deutsch](../de/player-guide.md) · [Français](../fr/player-guide.md) · **Español**
+[English](../player-guide.md) · [Deutsch](../de/player-guide.md) · [Français](../fr/player-guide.md) · **Español** · [Svenska](../sv/player-guide.md) · [Suomi](../fi/player-guide.md) · [Deutsch (Schweiz)](../de-CH/player-guide.md) · [Afrikaans](../af/player-guide.md)
 
 1. Haz una copia de seguridad de tu partida. Cierra el juego e importa el ZIP del mod desde [GitHub Releases](https://github.com/jcodog/dct-cdu-check/releases) en DCT Launcher. El manifiesto requiere DCT ModKit 0.2.1 o posterior. No uses los archivos de código fuente que genera GitHub.
 2. Activa el mod, reinicia el juego y abre Tab > Company > Systems > Cooling. Selecciona una línea de suministro para ver sus etapas y racks. En circuitos largos, usa Previous y Next.

@@ -1,6 +1,6 @@
 # Maintenir et empaqueter CDU Check
 
-[English](../releases.md) · [Deutsch](../de/releases.md) · **Français** · [Español](../es/releases.md)
+[English](../releases.md) · [Deutsch](../de/releases.md) · **Français** · [Español](../es/releases.md) · [Svenska](../sv/releases.md) · [Suomi](../fi/releases.md) · [Deutsch (Schweiz)](../de-CH/releases.md) · [Afrikaans](../af/releases.md)
 
 À la racine du dépôt, exécute `(cd CduCheck && lua ../tests/systems.lua)` pour tester les circuits. Utilise les jeux de test du panneau, de la vue d'ensemble et des réglages pour les changements concernés. Pour produire un ZIP local, exécute `python tools/pack.py --test-release-mode`. L'outil désactive le mode de test développeur dans l'archive sans modifier le code source.
 

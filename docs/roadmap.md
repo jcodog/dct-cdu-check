@@ -1,6 +1,6 @@
 # Roadmap and acceptance checks
 
-**English** · [Deutsch](de/roadmap.md) · [Français](fr/roadmap.md) · [Español](es/roadmap.md)
+**English** · [Deutsch](de/roadmap.md) · [Français](fr/roadmap.md) · [Español](es/roadmap.md) · [Svenska](sv/roadmap.md) · [Suomi](fi/roadmap.md) · [Deutsch (Schweiz)](de-CH/roadmap.md) · [Afrikaans](af/roadmap.md)
 
 These checks are required for release sign-off. Fixtures cover some of them, but they do not prove how the game behaves on a real save.
 

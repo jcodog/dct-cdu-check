@@ -1,6 +1,6 @@
 # Maintain and package CDU Check
 
-**English** · [Deutsch](de/releases.md) · [Français](fr/releases.md) · [Español](es/releases.md)
+**English** · [Deutsch](de/releases.md) · [Français](fr/releases.md) · [Español](es/releases.md) · [Svenska](sv/releases.md) · [Suomi](fi/releases.md) · [Deutsch (Schweiz)](de-CH/releases.md) · [Afrikaans](af/releases.md)
 
 From the repo root, run `(cd CduCheck && lua ../tests/systems.lua)` for the supply-line tests. Use the panel, overview and settings fixtures for relevant changes. Build a local ZIP with `python tools/pack.py --test-release-mode`. The packer disables dev-test mode in the archive without editing the source.
 

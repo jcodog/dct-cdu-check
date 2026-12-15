@@ -1,6 +1,6 @@
 # What CDU Check is meant to do
 
-**English** · [Deutsch](de/design.md) · [Français](fr/design.md) · [Español](es/design.md)
+**English** · [Deutsch](de/design.md) · [Français](fr/design.md) · [Español](es/design.md) · [Svenska](sv/design.md) · [Suomi](fi/design.md) · [Deutsch (Schweiz)](de-CH/design.md) · [Afrikaans](af/design.md)
 
 CDU Check should answer three questions without making you trace every hose by hand: which racks share a supply, how much cooling is demanded and delivered, and where a shortfall first appears. It should work with an empty starter room, a small air loop and a larger facility with shared water equipment.
 

@@ -1,6 +1,6 @@
 # Ce que doit faire CDU Check
 
-[English](../design.md) · [Deutsch](../de/design.md) · **Français** · [Español](../es/design.md)
+[English](../design.md) · [Deutsch](../de/design.md) · **Français** · [Español](../es/design.md) · [Svenska](../sv/design.md) · [Suomi](../fi/design.md) · [Deutsch (Schweiz)](../de-CH/design.md) · [Afrikaans](../af/design.md)
 
 CDU Check doit répondre à trois questions sans obliger à suivre chaque tuyau à la main : quelles baies partagent une alimentation, quelle puissance de refroidissement est demandée et fournie, et où apparaît le premier manque. Le mod doit fonctionner dans une salle de départ vide, sur un petit circuit d'air et dans une grande installation qui partage ses équipements à eau.
 

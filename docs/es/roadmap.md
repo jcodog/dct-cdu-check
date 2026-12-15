@@ -1,6 +1,6 @@
 # Hoja de ruta y comprobaciones
 
-[English](../roadmap.md) · [Deutsch](../de/roadmap.md) · [Français](../fr/roadmap.md) · **Español**
+[English](../roadmap.md) · [Deutsch](../de/roadmap.md) · [Français](../fr/roadmap.md) · **Español** · [Svenska](../sv/roadmap.md) · [Suomi](../fi/roadmap.md) · [Deutsch (Schweiz)](../de-CH/roadmap.md) · [Afrikaans](../af/roadmap.md)
 
 Estas comprobaciones son obligatorias antes de aprobar una versión. Los datos de prueba cubren algunas, pero no demuestran cómo se comporta el juego con una partida real.
 

@@ -1,6 +1,6 @@
 # Fahrplan und Abnahmetests
 
-[English](../roadmap.md) · **Deutsch** · [Français](../fr/roadmap.md) · [Español](../es/roadmap.md)
+[English](../roadmap.md) · **Deutsch** · [Français](../fr/roadmap.md) · [Español](../es/roadmap.md) · [Svenska](../sv/roadmap.md) · [Suomi](../fi/roadmap.md) · [Deutsch (Schweiz)](../de-CH/roadmap.md) · [Afrikaans](../af/roadmap.md)
 
 Diese Prüfungen sind für die Freigabe erforderlich. Ein Teil davon wird durch Testdaten abgedeckt, doch sie belegen nicht das Verhalten mit einem echten Spielstand.
 

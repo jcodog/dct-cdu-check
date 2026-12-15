@@ -1,6 +1,6 @@
 # CDU Check pflegen und paketieren
 
-[English](../releases.md) · **Deutsch** · [Français](../fr/releases.md) · [Español](../es/releases.md)
+[English](../releases.md) · **Deutsch** · [Français](../fr/releases.md) · [Español](../es/releases.md) · [Svenska](../sv/releases.md) · [Suomi](../fi/releases.md) · [Deutsch (Schweiz)](../de-CH/releases.md) · [Afrikaans](../af/releases.md)
 
 Führe im Stammverzeichnis des Repositorys `(cd CduCheck && lua ../tests/systems.lua)` aus, um die Versorgungsleitungen zu testen. Nutze bei entsprechenden Änderungen auch die Testdaten für Panel, Übersicht und Einstellungen. Erzeuge mit `python tools/pack.py --test-release-mode` ein lokales ZIP. Der Packer deaktiviert den Dev-Test-Modus im Archiv, ohne den Quellcode zu ändern.
 

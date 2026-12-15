@@ -1,6 +1,6 @@
 # CDU Check verwenden
 
-[English](../player-guide.md) · **Deutsch** · [Français](../fr/player-guide.md) · [Español](../es/player-guide.md)
+[English](../player-guide.md) · **Deutsch** · [Français](../fr/player-guide.md) · [Español](../es/player-guide.md) · [Svenska](../sv/player-guide.md) · [Suomi](../fi/player-guide.md) · [Deutsch (Schweiz)](../de-CH/player-guide.md) · [Afrikaans](../af/player-guide.md)
 
 1. Sichere deinen Spielstand. Schließe das Spiel und importiere das Mod-ZIP aus [GitHub Releases](https://github.com/jcodog/dct-cdu-check/releases) in DCT Launcher. Das Manifest setzt DCT ModKit 0.2.1 oder neuer voraus. Verwende nicht die automatisch erzeugten Quellcodearchive.
 2. Aktiviere die Mod, starte das Spiel neu und öffne Tab > Company > Systems > Cooling. Wähle eine Versorgungsleitung, um ihre Stufen und Racks zu sehen. Bei langen Pfaden blätterst du mit Previous und Next.

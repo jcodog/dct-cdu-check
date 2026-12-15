@@ -1,6 +1,6 @@
 # Utiliser CDU Check
 
-[English](../player-guide.md) · [Deutsch](../de/player-guide.md) · **Français** · [Español](../es/player-guide.md)
+[English](../player-guide.md) · [Deutsch](../de/player-guide.md) · **Français** · [Español](../es/player-guide.md) · [Svenska](../sv/player-guide.md) · [Suomi](../fi/player-guide.md) · [Deutsch (Schweiz)](../de-CH/player-guide.md) · [Afrikaans](../af/player-guide.md)
 
 1. Fais une copie de ta sauvegarde. Ferme le jeu et importe le ZIP du mod depuis [GitHub Releases](https://github.com/jcodog/dct-cdu-check/releases) dans DCT Launcher. Le manifeste exige DCT ModKit 0.2.1 ou une version ultérieure. N'utilise pas les archives de code source générées automatiquement.
 2. Active le mod, relance le jeu et ouvre Tab > Company > Systems > Cooling. Sélectionne un circuit pour afficher ses étages et ses baies. Pour les circuits longs, utilise Previous et Next.
